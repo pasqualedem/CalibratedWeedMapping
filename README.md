@@ -175,16 +175,13 @@ If you use this work in your research, please cite our paper:
 
 ```bibtex
 @inproceedings{demarinis2025calibrated,
-    title={Calibrated Weed Mapping},
-    author={De Marinis, Pasquale and Detomaso, Gabriele and Vessio, Gennaro and Castellano, Giovanna},
-    booktitle={Proceedings of the 2nd Workshop on Green-Aware Artificial Intelligence (Green-Aware AI 2025) co-located with the 28th European Conference on Artificial Intelligence (ECAI 2025)},
-    year={2025},
-    address={Bologna, Italy},
-    series={CEUR Workshop Proceedings},
-    publisher={CEUR-WS.org},
-    volume={TBD},
-    url={https://ceur-ws.org/},
-    note={Workshop proceedings to be published}
+  title={Calibrated Weed Mapping},
+  author={De Marinis, Pasquale and Detomaso, Gabriele and Vessio, Gennaro and Castellano, Giovanna},
+  booktitle={CEUR WORKSHOP PROCEEDINGS},
+  volume={4165},
+  pages={118--127},
+  year={2025},
+  organization={CEUR}
 }
 ```
 
