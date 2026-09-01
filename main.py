@@ -164,7 +164,12 @@ def benchmark_superpixels(image_dir, ground_truth_dir, image, ground_truth, outp
     ]
     
     # Definiamo il range di soglie (tau) per misurare la libertà dell'agricoltore
-    thresholds_to_sweep = [0.02, 0.05, 0.08, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50]
+    # Sweep piu' fitto nella banda informativa. Sotto ~0.03 quasi tutti i
+    # superpixel superano la soglia (over-spraying -> 1.0, si tratta tutto) e
+    # sopra ~0.35 nessuno cambia piu' stato: gli estremi sono saturi e non
+    # portano informazione. I punti originali sono mantenuti per confronto.
+    thresholds_to_sweep = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12,
+                           0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]
     
     os.makedirs(output_dir, exist_ok=True)
     
@@ -192,96 +197,65 @@ def benchmark_superpixels(image_dir, ground_truth_dir, image, ground_truth, outp
         print("Errore: fornire --image e --ground-truth oppure --image-dir e --ground-truth-dir")
         return
     
-    all_results_summary = []
-    
-    for img_idx, (img_path, gt_path) in enumerate(image_gt_pairs, 1):
-        image_base_name = os.path.splitext(os.path.basename(img_path))[0]
-        print(f"\n{'='*60}")
-        print(f"Immagine {img_idx}/{len(image_gt_pairs)}: {image_base_name}")
-        print(f"{'='*60}")
-        
-        results_summary = []
-        
-        for config in models_to_test:
-            model_name = config["name"]
-            variant = config["variant"]
-            label = config["label"]
-            calibration_file = config.get("calibration", None)
-            
-            print(f"\n=== Testing: {label} ===")
-            
-            system = HerbicideRecommendationSystem(
-                model_name=model_name,
-                id2label=id2label,
-                model_variant=variant,
-                accuracy=accuracy,
-                calibration_file=calibration_file,
-            )
-            
-            # Eseguiamo lo sweep su tutte le soglie per questo modello
+    all_rows = []
+
+    for cfg in models_to_test:
+        label = cfg["label"]
+        print(f"\n=== Modello: {label} ===")
+        system = HerbicideRecommendationSystem(
+            model_name=cfg["name"], id2label=id2label, model_variant=cfg["variant"],
+            accuracy=accuracy, calibration_file=cfg.get("calibration"),
+        )
+        for i, (img_path, gt_path) in enumerate(image_gt_pairs, 1):
+            name = os.path.splitext(os.path.basename(img_path))[0]
+            # una sola inferenza per (immagine, modello); tau viene sweepato dopo
+            for row in system.evaluate_superpixels_sweep(
+                img_path, gt_path, taus=thresholds_to_sweep, num_segments=num_segments
+            ):
+                row["model"] = label
+                row["image"] = name
+                all_rows.append(row)
+            print(f"  [{i}/{len(image_gt_pairs)}] {name}", flush=True)
+
+    # CSV per-immagine CON I CONTEGGI GREZZI. I tassi per-immagine restano per
+    # ispezione, ma l'aggregazione deve usare i conteggi (media micro): mediare i
+    # tassi (macro) e' scorretto perche' i denominatori variano per immagine, e le
+    # immagini senza weed iniettano un under-spraying di 0.0 che non e' definito.
+    cols = ["image", "model", "tau", "ece", "ece_uniform_bins", "aq_spatial_absolute",
+            "overspreading_rate", "underspreading_rate", "fp_px", "fn_px",
+            "clean_px", "weed_px", "n_superpixels", "n_regions_merged"]
+    detail_path = os.path.join(output_dir, f"benchmark_detail_{num_segments}.csv")
+    with open(detail_path, "w") as f:
+        f.write(",".join(cols) + "\n")
+        for r in all_rows:
+            f.write(",".join(str(r[c]) for c in cols) + "\n")
+    print(f"\nDettaglio per-immagine salvato in: {detail_path}")
+
+    # Aggregato MICRO: numeratori e denominatori sommati, poi divisi una volta.
+    agg_path = os.path.join(output_dir, f"benchmark_summary_micro_{num_segments}.csv")
+    with open(agg_path, "w") as f:
+        f.write("Model,Threshold,ECE_mean,ECE_uniform_mean,Over_spraying,Under_spraying,"
+                "Prevalence,N_images,Mean_superpixels,Mean_regions_merged\n")
+        for cfg in models_to_test:
+            label = cfg["label"]
             for tau in thresholds_to_sweep:
-                print(f"  Valutazione con Soglia \u03c4 = {tau:.2f}...")
-                
-                eval_subdir = os.path.join(output_dir, image_base_name, label.replace(" ", "_").replace("=", ""), f"tau_{tau:.2f}")
-                
-                # NOTA: Assicurati che il metodo evaluate_superpixels in recCide.py 
-                # accetti il parametro 'threshold' e usi la nuova logica che abbiamo scritto!
-                metrics = system.evaluate_superpixels(
-                    img_path,
-                    gt_path,
-                    num_segments=num_segments,
-                    gsd_m=gsd_m,
-                    output_dir=eval_subdir,
-                    threshold=tau, 
-                )
-                
-                results_summary.append({
-                    "image": image_base_name,
-                    "model": label,
-                    "threshold": tau,
-                    "ece": metrics["ece"],
-                    "aq_spatial_absolute": metrics["aq_spatial_absolute"],
-                    "overspreading_rate": metrics["overspreading_rate"],
-                    "underspreading_rate": metrics["underspreading_rate"],
-                })
-                all_results_summary.append(results_summary[-1])
-        
-        # Salva il riepilogo per questa immagine includendo la colonna Threshold
-        summary_path = os.path.join(output_dir, f"benchmark_summary_merged_{image_base_name}_{num_segments}.csv")
-        with open(summary_path, "w") as f:
-            headers = ["Model", "Threshold", "ECE", "AQ_Spatial_Absolute", "Over_spraying", "Under_spraying"]
-            f.write(",".join(headers) + "\n")
-            for row in results_summary:
-                values = [
-                    row["model"],
-                    f"{row['threshold']:.2f}",
-                    f"{row['ece']:.4f}",
-                    f"{row['aq_spatial_absolute']:.2f}",
-                    f"{row['overspreading_rate']:.4f}",
-                    f"{row['underspreading_rate']:.4f}",
-                ]
-                f.write(",".join(values) + "\n")
-        
-        print(f"\nRiepilogo con Sweep per {image_base_name} salvato in: {summary_path}")
-    
-    # Salva il riepilogo aggregato se ci sono più immagini
-    if len(image_gt_pairs) > 1:
-        aggregate_summary_path = os.path.join(output_dir, f"benchmark_summary_aggregate_merged_{num_segments}.csv")
-        with open(aggregate_summary_path, "w") as f:
-            headers = ["Image", "Model", "Threshold", "ECE", "AQ_Spatial_Absolute", "Over_spraying", "Under_spraying"]
-            f.write(",".join(headers) + "\n")
-            for row in all_results_summary:
-                values = [
-                    str(row["image"]),
-                    str(row["model"]),
-                    f"{row['threshold']:.2f}",
-                    f"{row['ece']:.4f}",  # <-- CORRETTO: Ora scrive il valore dell'ECE, non il nome del modello!
-                    f"{row['aq_spatial_absolute']:.2f}",
-                    f"{row['overspreading_rate']:.4f}",
-                    f"{row['underspreading_rate']:.4f}",
-                ]
-                f.write(",".join(values) + "\n")
-        print(f"\nRiepilogo aggregato salvato in: {aggregate_summary_path}")
+                g = [r for r in all_rows if r["model"] == label and r["tau"] == tau]
+                if not g:
+                    continue
+                FP = sum(r["fp_px"] for r in g)
+                FN = sum(r["fn_px"] for r in g)
+                C = sum(r["clean_px"] for r in g)
+                W = sum(r["weed_px"] for r in g)
+                over = FP / C if C else 0.0
+                under = FN / W if W else float("nan")
+                prev = W / (W + C) if (W + C) else 0.0
+                ece_m = sum(r["ece"] for r in g) / len(g)
+                ece_u = sum(r["ece_uniform_bins"] for r in g) / len(g)
+                nsp = sum(r["n_superpixels"] for r in g) / len(g)
+                nrg = sum(r["n_regions_merged"] for r in g) / len(g)
+                f.write(f"{label},{tau:.2f},{ece_m:.4f},{ece_u:.4f},{over:.6f},"
+                        f"{under:.6f},{prev:.6f},{len(g)},{nsp:.1f},{nrg:.1f}\n")
+    print(f"Aggregato (media micro) salvato in: {agg_path}")
 
     print(f"\n{'='*60}\n=== Benchmark completato ===\n{'='*60}")
 

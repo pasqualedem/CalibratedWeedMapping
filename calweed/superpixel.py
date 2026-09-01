@@ -143,31 +143,24 @@ def get_adjacent_superpixels(superpixel_labels: np.ndarray) -> Dict[int, set]:
     Returns:
         Dizionario {label: set di label adiacenti}
     """
-    h, w = superpixel_labels.shape
-    adjacency = {}
-    
     max_label = int(superpixel_labels.max())
-    for label in range(1, max_label + 1):
-        adjacency[label] = set()
-    
-    # Controlla adiacenza verticale
-    for i in range(h - 1):
-        for j in range(w):
-            label1 = superpixel_labels[i, j]
-            label2 = superpixel_labels[i + 1, j]
-            if label1 != label2:
-                adjacency[label1].add(label2)
-                adjacency[label2].add(label1)
-    
-    # Controlla adiacenza orizzontale
-    for i in range(h):
-        for j in range(w - 1):
-            label1 = superpixel_labels[i, j]
-            label2 = superpixel_labels[i, j + 1]
-            if label1 != label2:
-                adjacency[label1].add(label2)
-                adjacency[label2].add(label1)
-    
+    adjacency = {label: set() for label in range(1, max_label + 1)}
+
+    # Vettorizzato: confronta l'immagine dei label con se stessa traslata di un
+    # pixel, invece di scorrere H*W in Python. Stesso risultato (4-connessione),
+    # ma ~3 ordini di grandezza piu' veloce — necessario per gli sweep su tau.
+    for a, b in (
+        (superpixel_labels[:-1, :], superpixel_labels[1:, :]),   # verticale
+        (superpixel_labels[:, :-1], superpixel_labels[:, 1:]),   # orizzontale
+    ):
+        differing = a != b
+        if not differing.any():
+            continue
+        pairs = np.unique(np.stack([a[differing], b[differing]], axis=1), axis=0)
+        for l1, l2 in pairs:
+            adjacency[int(l1)].add(int(l2))
+            adjacency[int(l2)].add(int(l1))
+
     return adjacency
 
 

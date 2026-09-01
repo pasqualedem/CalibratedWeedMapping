@@ -7,8 +7,7 @@ def evaluate_superpixel_decisions(superpixel_labels: np.ndarray,
                                   weed_probs: np.ndarray,
                                   ground_truth: np.ndarray,
                                   weed_id: int,
-                                  threshold: float = 0.10,
-                                  gt_tolerance: float = 0.01) -> Dict[str, float]:
+                                  threshold: float = 0.10) -> Dict[str, float]:
     """
     Calcola le metriche decisionali (AQ, Over-spraying, Under-spraying) 
     basandosi sulle REALI macro-decisioni a livello di superpixel.
@@ -16,8 +15,12 @@ def evaluate_superpixel_decisions(superpixel_labels: np.ndarray,
     Args:
         threshold: La soglia dell'agricoltore (tau). Se la probabilità media 
                    del superpixel >= threshold, viene TRATTATO (Spruzzato).
-        gt_tolerance: Tolleranza per considerare un superpixel "Realmente Infestato".
-                      Es. 0.01 significa che basta l'1% di pixel weed veri per attivarlo.
+
+    Ritorna sia i tassi sia i CONTEGGI GREZZI (fp_px, fn_px, weed_px, clean_px).
+    I conteggi servono per aggregare piu' immagini con media MICRO (pooling di
+    numeratori e denominatori); mediare i tassi per-immagine (macro) e' scorretto
+    perche' ogni immagine ha denominatori diversi, e le immagini senza weed
+    contribuiscono un under-spraying di 0.0 che non e' definito.
     """
     max_label = int(superpixel_labels.max())
     
@@ -39,11 +42,7 @@ def evaluate_superpixel_decisions(superpixel_labels: np.ndarray,
         # Quanti pixel di erbaccia reale ci sono in questo blocco?
         true_weed_count = (ground_truth[mask] == weed_id).sum()
         superpixel_area = mask.sum()
-        true_weed_ratio = true_weed_count / superpixel_area
-        
-        # Il superpixel è da considerare infestato nella realtà?
-        is_actually_infested = true_weed_ratio > gt_tolerance
-        
+
         # 2. LA DECISIONE DEL SISTEMA (Informata dal Modello)
         # Qual è la probabilità media stimata dal modello?
         mean_prob = float(weed_probs[mask].mean())
@@ -73,24 +72,46 @@ def evaluate_superpixel_decisions(superpixel_labels: np.ndarray,
     return {
         "aq_spatial_absolute": float(aq_total),
         "overspreading_rate": float(over_spray_rate),
-        "underspreading_rate": float(under_spray_rate)
+        "underspreading_rate": float(under_spray_rate),
+        # conteggi grezzi per il pooling micro-averaged
+        "fp_px": int(total_fp_pixels),
+        "fn_px": int(total_fn_pixels),
+        "clean_px": int(total_clean_pixels_in_gt),
+        "weed_px": int(total_weed_pixels_in_gt),
     }
 
-def expected_calibration_error_superpixel(superpixel_labels: np.ndarray, 
-                                          weed_probs: np.ndarray, 
-                                          ground_truth: np.ndarray, 
+def expected_calibration_error_superpixel(superpixel_labels: np.ndarray,
+                                          weed_probs: np.ndarray,
+                                          ground_truth: np.ndarray,
                                           weed_id: int,
-                                          n_bins: int = 10) -> Tuple[float, List[float], List[float]]:
+                                          n_bins: int = 10,
+                                          binning: str = "quantile") -> Tuple[float, List[float], List[float]]:
     """
-    Calcola ECE per superpixel.
-    
+    Calcola ECE a livello di superpixel: confidence = probabilita' media di weed
+    della regione, target = frazione reale di weed nella regione.
+
+    ATTENZIONE: questa metrica va calcolata sui superpixel SLIC ORIGINALI, non su
+    quelli uniti da merge_adjacent_superpixels. Il merge unisce tutti i vicini con
+    lo stesso stato treat/no-treat, cioe' produce le componenti connesse di una
+    maschera binaria: ~200 superpixel collassano in 1-3 regioni, e l'ECE finisce
+    per essere calcolato su una manciata di punti (su 1 solo punto quando l'intera
+    immagine ha stato uniforme). Rende inoltre l'ECE dipendente da tau, che invece
+    non deve influenzarlo.
+
     Args:
-        superpixel_labels: mappa di label dei superpixel [H, W]
+        superpixel_labels: mappa di label dei superpixel [H, W] (NON uniti)
         weed_probs: probabilità weed da modello [H, W]
         ground_truth: ground truth dei pixel [H, W]
         weed_id: indice della classe weed
         n_bins: numero di bin di confidenza
-    
+        binning: "quantile" (equal-mass, default) oppure "uniform" (equal-width).
+            Con prevalenza di weed di pochi punti percentuali i bin equal-width
+            sono degeneri: ~95% dei superpixel cade nel primo bin, che da solo
+            determina l'ECE, mentre i bin alti - dove la decisione di trattare
+            viene effettivamente presa - pesano quasi zero. I bin equal-mass danno
+            a ogni bin lo stesso peso e rendono il numero confrontabile fra
+            modelli e fra dataset con prevalenza diversa.
+
     Returns:
         ece, accuracy_per_bin, confidence_per_bin
     """
@@ -112,33 +133,47 @@ def expected_calibration_error_superpixel(superpixel_labels: np.ndarray,
     superpixel_mean_probs = np.array(superpixel_mean_probs)
     superpixel_true_weed = np.array(superpixel_true_weed)
     
-    bin_boundaries = np.linspace(0.0, 1.0, n_bins + 1)
+    if len(superpixel_mean_probs) == 0:
+        return 0.0, [], []
+
+    if binning == "quantile":
+        # bin equal-mass: bordi ai quantili dei dati, deduplicati (le probabilita'
+        # possono essere molto concentrate e produrre bordi coincidenti).
+        bin_boundaries = np.unique(
+            np.quantile(superpixel_mean_probs, np.linspace(0.0, 1.0, n_bins + 1))
+        )
+    elif binning == "uniform":
+        bin_boundaries = np.linspace(0.0, 1.0, n_bins + 1)
+    else:
+        raise ValueError(f"binning sconosciuto: {binning!r} (usa 'quantile' o 'uniform')")
+
+    n_effective = len(bin_boundaries) - 1
     ece = 0.0
     accuracy_per_bin = []
     confidence_per_bin = []
-    
-    for i in range(n_bins):
+
+    for i in range(n_effective):
         lower = bin_boundaries[i]
         upper = bin_boundaries[i + 1]
-        
+
         in_bin = (superpixel_mean_probs >= lower) & (superpixel_mean_probs < upper)
-        if i == n_bins - 1:
+        if i == n_effective - 1:
             in_bin = (superpixel_mean_probs >= lower) & (superpixel_mean_probs <= upper)
-        
+
         if in_bin.sum() == 0:
-            accuracy_per_bin.append(0.0)
-            confidence_per_bin.append(0.0)
+            # bin vuoto: peso zero, non contribuisce. Non lo riportiamo affatto,
+            # invece di appendere 0.0 che sporca il reliability diagram.
             continue
-        
+
         accuracy = float(superpixel_true_weed[in_bin].mean())
         confidence = float(superpixel_mean_probs[in_bin].mean())
-        
+
         accuracy_per_bin.append(accuracy)
         confidence_per_bin.append(confidence)
-        
+
         weight = float(in_bin.sum() / len(superpixel_mean_probs))
         ece += weight * abs(accuracy - confidence)
-    
+
     return ece, accuracy_per_bin, confidence_per_bin
 
 

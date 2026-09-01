@@ -1,148 +1,129 @@
-import pandas as pd
-import matplotlib.pyplot as plt
-import os
-import numpy as np
+"""
+Curve di trade-off (over/under-spraying) e Decision Curve Analysis.
 
-# ==============================================================================
-# CONFIGURAZIONE STILE GRAFICI (STILE ACCADEMICO E PULITO)
-# ==============================================================================
-# Usiamo il default per rimuovere sfondi grigi, poi personalizziamo
-plt.style.use('default')
+Legge benchmark_summary_micro_*.csv prodotto da `main.py benchmark-superpixels`,
+che aggrega con media MICRO (somma dei numeratori / somma dei denominatori) e
+riporta la prevalenza calcolata dai dati.
+
+Differenze rispetto alla versione precedente, tutte necessarie per la correttezza
+del net benefit:
+
+1. La prevalenza pi NON e' piu' una costante hardcoded (era 0.0418). Il net
+   benefit dipende da pi per costruzione — la baseline "tratta tutto" e'
+   letteralmente pi - w(1-pi) — quindi usare la prevalenza sbagliata sposta ogni
+   curva, modello e baseline insieme. Su WeedMap field 003 la prevalenza reale e'
+   ~1.9%, meno della meta' del valore hardcoded, e il segno del net benefit si
+   inverte su buona parte dello sweep. Con un secondo dataset (E1/E2) l'errore
+   sarebbe silenzioso e nella direzione del risultato atteso.
+
+2. sens/spec e pi devono descrivere la STESSA popolazione perche' l'identita' del
+   net benefit chiuda. I tassi arrivano quindi micro-aggregati, non come media
+   dei tassi per-immagine.
+
+3. La baseline informativa a bassa prevalenza e' "non trattare" (NB = 0), non
+   "tratta tutto": con pi di pochi punti percentuali il blanket spraying ha NB
+   molto negativo e batterlo e' banale.
+"""
+import os
+import sys
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+plt.style.use("default")
 plt.rcParams.update({
-    'font.size': 11,
-    'axes.labelsize': 13,
-    'axes.titlesize': 15,
-    'figure.titlesize': 16,
-    'legend.fontsize': 10,
-    'axes.grid': True,
-    'grid.alpha': 0.4,
-    'grid.linestyle': '--',
-    'axes.edgecolor': '#333333',
-    'axes.linewidth': 1.2
+    "font.size": 11, "axes.labelsize": 13, "axes.titlesize": 15,
+    "figure.titlesize": 16, "legend.fontsize": 10, "axes.grid": True,
+    "grid.alpha": 0.4, "grid.linestyle": "--", "axes.edgecolor": "#333333",
+    "axes.linewidth": 1.2,
 })
 
-# Funzione per rimuovere i bordi superflui (spines)
+
 def clean_spines(ax):
-    ax.spines['top'].set_visible(False)
-    ax.spines['right'].set_visible(False)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
 
-# Carica i dati
-csv_path = "benchmark_results/benchmark_summary_aggregate_20segments.csv"
-if not os.path.exists(csv_path):
-    csv_path = "benchmark_summary_aggregate.csv" 
 
-df = pd.read_csv(csv_path)
+CSV = sys.argv[1] if len(sys.argv) > 1 else "experiments/journal/field003_200seg/benchmark_summary_micro_200.csv"
+OUT = sys.argv[2] if len(sys.argv) > 2 else "evaluation_outputs"
+os.makedirs(OUT, exist_ok=True)
 
-# Calcoliamo la media
-df_grouped = df.groupby(['Model', 'Threshold']).mean(numeric_only=True).reset_index()
+df = pd.read_csv(CSV)
+models = list(dict.fromkeys(df["Model"]))
 
-# Creazione della figura 1
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6), sharex=True)
+# La prevalenza e' identica per tutte le righe (stesso test set), ma la leggiamo
+# dai dati invece di assumerla.
+prevalences = df["Prevalence"].unique()
+if len(prevalences) > 1:
+    raise ValueError(f"Prevalenze diverse nello stesso CSV: {prevalences}. "
+                     "Aggregare per dataset prima di tracciare le curve.")
+PI = float(prevalences[0])
+print(f"Prevalenza weed calcolata dai dati: {PI:.4%}  (la versione precedente assumeva 4.18%)")
 
-models = df_grouped['Model'].unique()
-colors = ['#e41a1c', '#377eb8', '#4daf4a', '#984ea3', '#ff7f00']
+colors = ["#e41a1c", "#377eb8", "#4daf4a", "#984ea3", "#ff7f00"]
 model_colors = dict(zip(models, colors[:len(models)]))
 
+# ---------------------------------------------------------------- trade-off --
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6), sharex=True)
 for model in models:
-    data = df_grouped[df_grouped['Model'] == model]
-    
-    # Grafico 1: Over-spraying
-    ax1.plot(data['Threshold'], data['Over_spraying'] * 100, 
-             marker='o', markersize=6, markeredgecolor='white', markeredgewidth=1.5,
-             linewidth=2.5, label=model, color=model_colors.get(model, '#000000'))
-    
-    # Grafico 2: Under-spraying
-    ax2.plot(data['Threshold'], data['Under_spraying'] * 100, 
-             marker='s', markersize=6, markeredgecolor='white', markeredgewidth=1.5,
-             linewidth=2.5, linestyle='--', label=model, color=model_colors.get(model, '#000000'))
+    d = df[df["Model"] == model].sort_values("Threshold")
+    c = model_colors.get(model, "#000000")
+    ax1.plot(d["Threshold"], d["Over_spraying"] * 100, marker="o", markersize=5,
+             markeredgecolor="white", markeredgewidth=1.2, linewidth=2.2, label=model, color=c)
+    ax2.plot(d["Threshold"], d["Under_spraying"] * 100, marker="s", markersize=5,
+             markeredgecolor="white", markeredgewidth=1.2, linewidth=2.2,
+             linestyle="--", label=model, color=c)
 
-# Configurazione Grafico Over-spraying
-ax1.set_title("Spreco di Erbicida (Over-spraying Rate) (20 segments)", pad=15)
-ax1.set_xlabel(r"Soglia Operativa $\tau$", labelpad=10)
-ax1.set_ylabel("Pixel Sani Trattati (%)")
+ax1.set_title("Over-spraying rate")
+ax1.set_xlabel(r"Soglia operativa $\tau$", labelpad=10)
+ax1.set_ylabel("Pixel sani trattati (%)")
 clean_spines(ax1)
-
-# Configurazione Grafico Under-spraying
-ax2.set_title("Erbacce Non Trattate (Under-spraying Rate) (20 segments)", pad=15)
-ax2.set_xlabel(r"Soglia Operativa $\tau$", labelpad=10)
-ax2.set_ylabel("Pixel Infestati Mancati (%)")
+ax2.set_title("Under-spraying rate")
+ax2.set_xlabel(r"Soglia operativa $\tau$", labelpad=10)
+ax2.set_ylabel("Pixel infestati mancati (%)")
 clean_spines(ax2)
-ax2.legend(bbox_to_anchor=(1.05, 1), loc='upper left', title="Modelli / Calibrazioni", frameon=False)
-
+ax2.legend(bbox_to_anchor=(1.05, 1), loc="upper left", title="Modelli / Calibrazioni", frameon=False)
 plt.tight_layout()
+p1 = os.path.join(OUT, "tradeoff_curves.png")
+plt.savefig(p1, dpi=300, bbox_inches="tight")
+plt.close(fig)
+print(f"Salvato: {p1}")
 
-# Salvataggio
-os.makedirs("evaluation_outputs", exist_ok=True)
-output_plot = "evaluation_outputs/tradeoff_curves_thesis_20segments.png"
-plt.savefig(output_plot, dpi=300, bbox_inches='tight')
-print(f"🎉 Grafico 1 salvato con successo in: {output_plot}")
-plt.show()
-plt.close(fig) # Chiude la figura per evitare sovrapposizioni
-
-# ==============================================================================
-# SEZIONE 2: DECISION CURVE ANALYSIS (NET BENEFIT MEDIATO)
-# ==============================================================================
-print("📊 Calcolo e generazione del grafico di Net Benefit mediato...")
-
-PREVALENZA_INFESTANTI = 0.0418  # Prevalenza media delle infestanti (4.18%)
-
-dca_colors = {
-    'Base (non calibrato)': '#e41a1c',       
-    'Temp Scaling': '#4daf4a',               
-    'Focal Loss γ=1.0': '#377eb8',           
-    'Focal Loss γ=2.0': '#ff7f00',           
-    'Focal + Temp Scaling': '#984ea3'        
-}
-
-fig_dca, ax3 = plt.subplots(figsize=(10, 7))
-
-# Ciclo sui modelli
+# ---------------------------------------------------------------------- DCA --
+fig, ax = plt.subplots(figsize=(10, 7))
 for model in models:
-    data_model = df_grouped[df_grouped['Model'] == model].sort_values('Threshold')
-    soglie = data_model['Threshold'].values
-    over_spraying_medio = data_model['Over_spraying'].values
-    under_spraying_medio = data_model['Under_spraying'].values
+    d = df[df["Model"] == model].sort_values("Threshold")
+    tau = d["Threshold"].values
+    w = tau / (1 - tau)
+    nb = PI * (1 - d["Under_spraying"].values) - w * (1 - PI) * d["Over_spraying"].values
+    ax.plot(tau, nb, marker="o", markersize=5, markeredgecolor="white",
+            markeredgewidth=1.2, linewidth=2.2, label=model,
+            color=model_colors.get(model, "#555555"))
 
-    nb_modello = []
-    for tau, over, under in zip(soglie, over_spraying_medio, under_spraying_medio):
-        w_weight = tau / (1 - tau)
-        tp_rate = PREVALENZA_INFESTANTI * (1 - under)
-        fp_rate = (1 - PREVALENZA_INFESTANTI) * over
-        nb = tp_rate - (w_weight * fp_rate)
-        nb_modello.append(nb)
-    
-    color = dca_colors.get(model, '#555555')
-    ax3.plot(soglie, nb_modello, marker='o', markersize=6, markeredgecolor='white', markeredgewidth=1.2, 
-             linewidth=2.5, label=f'Strategia: {model}', color=color)
+tau_base = np.linspace(df["Threshold"].min(), df["Threshold"].max(), 200)
+nb_all = PI - (tau_base / (1 - tau_base)) * (1 - PI)
+ax.plot(tau_base, nb_all, label="Baseline: tratta tutto", color="#7f7f7f", linestyle=":", lw=2.2)
+ax.axhline(0.0, label="Baseline: non trattare", color="#111111", lw=1.5, linestyle="--")
 
-# Baseline
-soglie_baseline = np.linspace(df_grouped['Threshold'].min(), df_grouped['Threshold'].max(), 100)
-nb_all = [PREVALENZA_INFESTANTI - ((t / (1 - t)) * (1 - PREVALENZA_INFESTANTI)) for t in soglie_baseline]
-
-ax3.plot(soglie_baseline, nb_all, label='Baseline: Tratta Tutto (Cieca)', color='#7f7f7f', linestyle=':', lw=2.5)
-ax3.plot(soglie_baseline, np.zeros_like(soglie_baseline), label='Baseline: Non Trattare', color='#111111', lw=1.5, linestyle='--')
-
-# Aree evidenziate (Alpha ridotto per maggiore eleganza)
-ax3.axvspan(0.02, 0.35, color='#fef0d9', alpha=0.2, label='Zona Vantaggio (Base)')
-ax3.axvspan(0.35, 0.50, color='#e5f5f9', alpha=0.3, label='Zona Inversione (Calibrazione)')
-
-# Estetica DCA
-ax3.set_title("Decision Curve Analysis (DCA)\nValutazione del Beneficio Netto Agronomico Mediato", fontweight='bold', pad=18)
-ax3.set_xlabel(r"Soglia di Rischio Decisionale ($\tau$)", labelpad=12)
-ax3.set_ylabel("Net Benefit (Indice di Utilità Spaziale)", labelpad=12)
-ax3.set_xlim(df_grouped['Threshold'].min() - 0.01, df_grouped['Threshold'].max() + 0.01)
-ax3.set_ylim(min(nb_all) * 0.5, PREVALENZA_INFESTANTI * 1.15)
-clean_spines(ax3)
-
-# Legenda riposizionata per non coprire i dati
-ax3.legend(loc='lower right', frameon=True, facecolor='white', edgecolor='#dddddd', framealpha=0.9, fontsize=9.5)
-
-# Riquadro riassuntivo (Summary Box) migliorato
-props = dict(boxstyle='round,pad=0.8', facecolor='#fbf8cc', edgecolor='#e3d5ca', alpha=0.85)
-
+ax.set_title(f"Decision Curve Analysis — net benefit\n"
+             f"prevalenza weed = {PI:.2%} (calcolata dai dati)", fontweight="bold", pad=16)
+ax.set_xlabel(r"Soglia di rischio decisionale $\tau$ (= rapporto di costo)", labelpad=12)
+ax.set_ylabel("Net benefit", labelpad=12)
+# La baseline "tratta tutto" precipita a bassa prevalenza; limitiamo l'asse alle
+# curve dei modelli piu' un margine, altrimenti schiaccia tutto il resto.
+lo = min(0.0, float(min(
+    (PI * (1 - df[df["Model"] == m].sort_values("Threshold")["Under_spraying"].values)
+     - (df[df["Model"] == m].sort_values("Threshold")["Threshold"].values /
+        (1 - df[df["Model"] == m].sort_values("Threshold")["Threshold"].values))
+     * (1 - PI) * df[df["Model"] == m].sort_values("Threshold")["Over_spraying"].values).min()
+    for m in models)))
+ax.set_ylim(lo * 1.2 if lo < 0 else -PI * 0.2, PI * 1.25)
+clean_spines(ax)
+ax.legend(loc="lower right", frameon=True, facecolor="white", edgecolor="#dddddd",
+          framealpha=0.9, fontsize=9.5)
 plt.tight_layout()
-output_dca = "evaluation_outputs/decision_curve_analysis_net_benefit_20segments.png"
-plt.savefig(output_dca, dpi=300, bbox_inches='tight')
-
-print(f"🎉 Grafico 2 (DCA Net Benefit Mediato) salvato con successo in: {output_dca}")
-plt.show()
+p2 = os.path.join(OUT, "decision_curve_analysis.png")
+plt.savefig(p2, dpi=300, bbox_inches="tight")
+plt.close(fig)
+print(f"Salvato: {p2}")

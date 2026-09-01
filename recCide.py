@@ -452,9 +452,14 @@ class HerbicideRecommendationSystem:
         states = get_superpixel_states(superpixel_labels, weed_probs, threshold)
         superpixel_labels_merged = merge_adjacent_superpixels(superpixel_labels, states)
         
-        # 4. Calcolo dell'ECE (Indipendente dalla soglia)
+        # 4. Calcolo dell'ECE — sui superpixel SLIC ORIGINALI, non su quelli uniti.
+        # Il merge produce le componenti connesse della maschera binaria treat/no-treat:
+        # ~200 superpixel collassano in 1-3 regioni (1 sola quando lo stato e' uniforme
+        # sull'intera immagine), quindi l'ECE finirebbe calcolato su una manciata di
+        # punti e — dato che il merge dipende da tau — varierebbe con la soglia, cosa
+        # che per definizione non deve fare.
         ece, acc_bin, conf_bin = expected_calibration_error_superpixel(
-            superpixel_labels=superpixel_labels_merged,
+            superpixel_labels=superpixel_labels,
             weed_probs=weed_probs,
             ground_truth=gt,
             weed_id=weed_id,
@@ -480,8 +485,83 @@ class HerbicideRecommendationSystem:
             "ece": ece,
             "aq_spatial_absolute": spatial_metrics["aq_spatial_absolute"],
             "overspreading_rate": spatial_metrics["overspreading_rate"],
-            "underspreading_rate": spatial_metrics["underspreading_rate"]
+            "underspreading_rate": spatial_metrics["underspreading_rate"],
+            # conteggi grezzi: necessari per aggregare con media micro
+            "fp_px": spatial_metrics["fp_px"],
+            "fn_px": spatial_metrics["fn_px"],
+            "clean_px": spatial_metrics["clean_px"],
+            "weed_px": spatial_metrics["weed_px"],
+            "n_superpixels": int(superpixel_labels.max()),
+            "n_regions_merged": int(superpixel_labels_merged.max()),
         }
+
+    def evaluate_superpixels_sweep(self,
+                                   image_path: str,
+                                   ground_truth_path: str,
+                                   taus,
+                                   num_segments: int = 200,
+                                   compactness: float = 10.0,
+                                   sigma: float = 1.0) -> list:
+        """
+        Come evaluate_superpixels, ma valuta l'INTERO sweep di tau facendo
+        inferenza e SLIC UNA SOLA VOLTA. Il modello non dipende da tau: rifare il
+        forward pass per ogni soglia moltiplica il costo per len(taus) senza
+        cambiare un solo numero.
+
+        L'ECE viene calcolato una volta sola sui superpixel originali (non
+        dipende da tau); solo le metriche decisionali sono ricalcolate per soglia.
+
+        Ritorna una lista di dict, uno per tau, con tassi e conteggi grezzi.
+        """
+        import cv2
+        from skimage.segmentation import slic
+        from calweed.calibration_metrics import (
+            expected_calibration_error_superpixel,
+            evaluate_superpixel_decisions,
+        )
+
+        image_rgb = cv2.cvtColor(cv2.imread(image_path), cv2.COLOR_BGR2RGB)
+
+        gt_raw = cv2.imread(ground_truth_path, cv2.IMREAD_GRAYSCALE)
+        gt = np.zeros_like(gt_raw)
+        gt[gt_raw == 149] = 1
+        gt[gt_raw == 76] = 2
+        weed_id = 2
+
+        superpixel_labels = slic(image_rgb, n_segments=num_segments,
+                                 compactness=compactness, sigma=sigma, start_label=1)
+
+        preds, probs = self.predict(Image.fromarray(image_rgb), return_probs=True)
+        weed_probs = probs[weed_id].cpu().numpy()
+
+        # ECE: una volta sola, sui superpixel ORIGINALI, indipendente da tau.
+        ece, _, _ = expected_calibration_error_superpixel(
+            superpixel_labels=superpixel_labels, weed_probs=weed_probs,
+            ground_truth=gt, weed_id=weed_id, n_bins=10)
+        ece_uniform, _, _ = expected_calibration_error_superpixel(
+            superpixel_labels=superpixel_labels, weed_probs=weed_probs,
+            ground_truth=gt, weed_id=weed_id, n_bins=10, binning="uniform")
+
+        rows = []
+        for tau in taus:
+            states = get_superpixel_states(superpixel_labels, weed_probs, tau)
+            merged = merge_adjacent_superpixels(superpixel_labels, states)
+            m = evaluate_superpixel_decisions(
+                superpixel_labels=merged, weed_probs=weed_probs,
+                ground_truth=gt, weed_id=weed_id, threshold=tau)
+            rows.append({
+                "tau": float(tau),
+                "ece": float(ece),
+                "ece_uniform_bins": float(ece_uniform),
+                "aq_spatial_absolute": m["aq_spatial_absolute"],
+                "overspreading_rate": m["overspreading_rate"],
+                "underspreading_rate": m["underspreading_rate"],
+                "fp_px": m["fp_px"], "fn_px": m["fn_px"],
+                "clean_px": m["clean_px"], "weed_px": m["weed_px"],
+                "n_superpixels": int(superpixel_labels.max()),
+                "n_regions_merged": int(merged.max()),
+            })
+        return rows
 
     def recommend_batch(self, image_paths: Iterable[str], tolerance_mode='liberal', area_ha=1.0, output_dir=None):
         results = {}
