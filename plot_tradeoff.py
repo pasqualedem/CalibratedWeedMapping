@@ -110,15 +110,12 @@ ax.set_title(f"Decision Curve Analysis — net benefit\n"
              f"prevalenza weed = {PI:.2%} (calcolata dai dati)", fontweight="bold", pad=16)
 ax.set_xlabel(r"Soglia di rischio decisionale $\tau$ (= rapporto di costo)", labelpad=12)
 ax.set_ylabel("Net benefit", labelpad=12)
-# La baseline "tratta tutto" precipita a bassa prevalenza; limitiamo l'asse alle
-# curve dei modelli piu' un margine, altrimenti schiaccia tutto il resto.
-lo = min(0.0, float(min(
-    (PI * (1 - df[df["Model"] == m].sort_values("Threshold")["Under_spraying"].values)
-     - (df[df["Model"] == m].sort_values("Threshold")["Threshold"].values /
-        (1 - df[df["Model"] == m].sort_values("Threshold")["Threshold"].values))
-     * (1 - PI) * df[df["Model"] == m].sort_values("Threshold")["Over_spraying"].values).min()
-    for m in models)))
-ax.set_ylim(lo * 1.2 if lo < 0 else -PI * 0.2, PI * 1.25)
+# Convenzione DCA: l'asse y va da poco sotto zero a poco sopra la prevalenza.
+# Le curve che precipitano — la baseline "tratta tutto", che a bassa prevalenza
+# crolla a -0.96 a tau=0.5, e i modelli degeneri che trattano l'intera immagine —
+# escono dal grafico: e' voluto, altrimenti schiacciano l'unica regione che
+# interessa, quella intorno a NB = 0 dove si decide se la mappa vale qualcosa.
+ax.set_ylim(-PI * 0.6, PI * 1.25)
 clean_spines(ax)
 ax.legend(loc="lower right", frameon=True, facecolor="white", edgecolor="#dddddd",
           framealpha=0.9, fontsize=9.5)
