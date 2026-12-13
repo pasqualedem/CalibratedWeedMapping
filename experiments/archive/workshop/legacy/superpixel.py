@@ -6,7 +6,7 @@ from skimage.segmentation import slic, mark_boundaries
 from typing import Dict, List
 import os
 
-from calweed.recommendation import assign_zone, calculate_herbicide_usage
+from legacy.recommendation import assign_zone, calculate_herbicide_usage
 
 
 def compute_superpixels(image_rgb: Image.Image, num_segments: int = 200, compactness: float = 10.0, sigma: float = 1.0):

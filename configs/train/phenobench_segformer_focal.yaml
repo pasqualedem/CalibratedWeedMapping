@@ -1,0 +1,41 @@
+# Train SegFormer-B0 on PhenoBench at 1 cm/px with the thesis focal loss, gamma 1 and 2: the
+# PhenoBench counterparts of weights/segformer_focal_gamma{1.0,2.0}.pth.
+#
+#   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 \
+#     python main.py grid --function train_segmenter --config configs/train/phenobench_segformer_focal.yaml
+#
+# Why: the cross-entropy PhenoBench model is already calibrated in-domain (regret ~0), so it cannot
+# show what calibration buys. The WeedMap focal checkpoints were the clearest miscalibrated maps
+# (threshold regret up to 160% of a perfect map); training the same loss on PhenoBench replicates
+# that contrast on a second dataset. Everything else as configs/train/phenobench_segformer.yaml.
+grid: phenobench_segformer_focal
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cuda]
+  model:
+    name: [segformer]
+  loss:
+    name: [focal]
+    gamma: [1.0, 2.0]
+  dataset:
+    name: [phenobench]
+    params:
+      split: [train]
+      scale: [0.1]
+      holdout: {fraction: [0.15], seed: [0], keep: [train]}
+  monitor:
+    name: [phenobench]
+    params:
+      split: [train]
+      scale: [0.1]
+      holdout: {fraction: [0.15], seed: [0], keep: [holdout]}
+  train:
+    epochs: [30]
+    batch_size: [16]
+    accumulate: [1]
+    lr: [6.0e-5]
+    num_workers: [4]

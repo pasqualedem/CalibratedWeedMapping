@@ -1,0 +1,32 @@
+# Oracle calibrators for the cross-dataset shift: each model calibrated on the OTHER dataset's
+# calibration split. They are the upper bound of what few-shot recalibration on the target can
+# recover (E3), and they separate "the calibrator does not transfer" from "the model is wrong".
+#
+#   OMP_NUM_THREADS=4 python main.py grid --function fit_calibrators --config configs/calibration/cross_target_oracle.yaml
+#
+# WeedMap checkpoints (base, focal gamma=2) calibrated on the PhenoBench calibration holdout at 1 cm.
+# The other direction is configs/calibration/cross_target_oracle_weedmap.yaml (separate file: a grid's
+# other_grids can only add keys, and the WeedMap dataset takes different parameters).
+# Same protocol as every other fit (calweed/calibration/calibrators.py).
+grid: cross_target_oracle
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cpu]
+  model:
+    name: [segformer]
+    params:
+      checkpoint: [weights/segformer.pth, weights/segformer_focal_gamma2.0.pth]
+  dataset:
+    name: [phenobench]
+    params:
+      split: [train]
+      scale: [0.1]
+      holdout: {fraction: [0.15], seed: [0], keep: [holdout]}
+  calibration:
+    methods: [[temperature, matrix, dirichlet]]
+    cv_folds: [5]
+    cv_pixels_per_patch: [32768]

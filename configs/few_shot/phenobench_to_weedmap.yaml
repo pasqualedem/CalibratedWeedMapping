@@ -1,0 +1,21 @@
+# Few-shot recalibration, PhenoBench -> WeedMap (E3, other direction): the PhenoBench 1 cm model
+# deployed on WeedMap, its calibrator refitted on k images of WeedMap field 001, scored on field 003.
+#
+#   OMP_NUM_THREADS=4 python main.py run --function few_shot_recalibration --config configs/few_shot/phenobench_to_weedmap.yaml
+#
+# Pool = WeedMap field 001 (52 images, WeedMap's calibration field); test = field 003 (65 images).
+# Deployed references: the PhenoBench-fitted calibrators. Other choices as in weedmap_to_phenobench.yaml.
+seed: 0
+wandb: {project: calibratedweedmapping, entity: pasqualedem, mode: online}
+device: cpu
+model: {name: segformer, params: {checkpoint: out/train_segmenter/phenobench_segformer_2026-11-13_16-35-44/run_0/checkpoint.pth}}
+deployed:
+  - {name: TS_source,  calibrator: {name: fitted, params: {run: out/fit_calibrators/phenobench_segformer_1cm_2026-11-13_16-48-42/run_0, method: temperature}}}
+  - {name: MS_source,  calibrator: {name: fitted, params: {run: out/fit_calibrators/phenobench_segformer_1cm_2026-11-13_16-48-42/run_0, method: matrix}}}
+  - {name: DIR_source, calibrator: {name: fitted, params: {run: out/fit_calibrators/phenobench_segformer_1cm_2026-11-13_16-48-42/run_0, method: dirichlet}}}
+pool: {name: weedmap, params: {fields: ["001"]}}
+test: {name: weedmap, params: {fields: ["003"]}}
+superpixels: {region_m2: 0.12847, compactness: 10.0, sigma: 1.0}
+ece: {n_bins: 10}
+taus: [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]
+few_shot: {ks: [1, 5, 10, 25, 50], repeats: 10, methods: [bias, temperature, matrix, dirichlet]}

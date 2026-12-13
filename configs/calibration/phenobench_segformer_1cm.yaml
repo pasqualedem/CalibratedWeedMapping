@@ -1,0 +1,30 @@
+# Fit temperature, matrix and Dirichlet calibrators for the PhenoBench model trained at 1 cm/px.
+#
+#   OMP_NUM_THREADS=4 python main.py grid --function fit_calibrators --config configs/calibration/phenobench_segformer_1cm.yaml
+#
+# Why these choices:
+# - Calibration split = the 15% of PhenoBench train held out of training (per date, seed 0), the
+#   analogue of WeedMap field 001. Same fitting protocol as WeedMap (calweed/calibration/calibrators.py).
+# - Checkpoint: grid phenobench_segformer_2026-11-13_16-35-44, run_0 (1 cm, thesis recipe, 30 epochs).
+grid: phenobench_segformer_1cm
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cpu]
+  model:
+    name: [segformer]
+    params:
+      checkpoint: [out/train_segmenter/phenobench_segformer_2026-11-13_16-35-44/run_0/checkpoint.pth]
+  dataset:
+    name: [phenobench]
+    params:
+      split: [train]
+      scale: [0.1]
+      holdout: {fraction: [0.15], seed: [0], keep: [holdout]}
+  calibration:
+    methods: [[temperature, matrix, dirichlet]]
+    cv_folds: [5]
+    cv_pixels_per_patch: [32768]

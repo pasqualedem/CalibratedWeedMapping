@@ -1,0 +1,33 @@
+# Equal label budget: k labelled images spent on calibrating (then spray at the cost ratio) or on
+# tuning the threshold of the uncalibrated map, scored on the test split. Three models: cross-entropy,
+# focal gamma=2, focal gamma=1. PhenoBench @1 cm: pool = 15% train holdout (211 images), test = val (772).
+#
+#   OMP_NUM_THREADS=4 python main.py grid --function label_budget --config configs/label_budget/phenobench.yaml
+#
+# Why: the regret test grants tuning the test labels themselves; this asks what each use of the same
+# k labels buys. Tuning picks one threshold per cost ratio (generous). Dirichlet is left out (its
+# cross-validated penalty makes 100 refits per model slow; matrix scaling is close to it).
+grid: label_budget_phenobench
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cpu]
+  model:
+    name: [segformer]
+    params:
+      checkpoint: [out/train_segmenter/phenobench_segformer_2026-11-13_16-35-44/run_0/checkpoint.pth, out/train_segmenter/phenobench_segformer_focal_2026-11-17_16-24-18/run_1/checkpoint.pth, out/train_segmenter/phenobench_segformer_focal_2026-11-17_16-24-18/run_0/checkpoint.pth]
+  pool: {name: [phenobench], params: {split: [train], scale: [0.1], holdout: {fraction: [0.15], seed: [0], keep: [holdout]}}}
+  test: {name: [phenobench], params: {split: [val], scale: [0.1]}}
+  superpixels:
+    region_m2: [0.12847]
+    compactness: [10.0]
+    sigma: [1.0]
+  taus: [[0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]]
+  costs: [[0.02, 0.05, 0.10]]
+  budget:
+    ks: [[1, 2, 5, 10, 25]]
+    repeats: [10]
+    methods: [[temperature, matrix]]

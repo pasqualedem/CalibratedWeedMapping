@@ -1,0 +1,42 @@
+# Train SegFormer-B0 on WeedsGalore (maize, UAV, 2.5 mm/px): cross-entropy, focal gamma=1, focal
+# gamma=2 — the third dataset of the threshold-regret test (Pasquale, 2026-11-17).
+#
+#   python main.py grid --function train_segmenter --config configs/train/weedsgalore_segformer.yaml --only_create
+#   then each run_N.yaml with `main.py run`, on gandalf GPU0 (Master session allocation), after
+#   checking >= 5 GB free:
+#   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 python main.py run ...
+#
+# Why these choices:
+# - Thesis recipe, identical to the WeedMap and PhenoBench models (CE / thesis focal loss, AdamW
+#   6e-5, batch 16, 30 epochs, no augmentation). The WeedsGalore authors augment; we do not, so
+#   that only the dataset changes.
+# - Native resolution (2.5 mm/px, 600x600): the regret test is within-dataset, so matching WeedMap's
+#   1 cm is not needed, and resampling would shrink the images to 150 px.
+# - The dataset's own spatial split: train 104, val 26 (calibration), test 26. No monitor split, so
+#   val stays unseen until calibration.
+grid: weedsgalore_segformer
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cuda]
+  model:
+    name: [segformer]
+  loss:
+    name: [cross_entropy]
+  dataset:
+    name: [weedsgalore]
+    params:
+      split: [train]
+  train:
+    epochs: [30]
+    batch_size: [16]
+    accumulate: [1]
+    lr: [6.0e-5]
+    num_workers: [4]
+other_grids:
+  - loss:
+      name: [focal]
+      gamma: [1.0, 2.0]

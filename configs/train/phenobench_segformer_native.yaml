@@ -1,0 +1,24 @@
+# Train SegFormer-B0 on PhenoBench at native resolution (1 mm/px, 1024x1024): side check of the
+# 1 cm main protocol (configs/train/phenobench_segformer.yaml).
+#
+#   on circe, in tmux:
+#   CUDA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=8 python main.py run --function train_segmenter \
+#     --config configs/train/phenobench_segformer_native.yaml
+#
+# Why these choices:
+# - Same recipe and the same 15% calibration holdout as the 1 cm run.
+# - Run on circe GPU0 (96 GB) with a TRUE batch of 16 (accumulate 1). On gandalf it would have
+#   needed accumulation chunks of 2, and SegFormer's decode head has BatchNorm, whose batch
+#   statistics would then come from 2 images instead of 16: a recipe change, avoided.
+# - W&B offline on circe (no credentials there); the run is synced from gandalf afterwards.
+seed: 0
+wandb: {project: calibratedweedmapping, entity: pasqualedem, mode: offline}
+device: cuda
+model: {name: segformer}
+dataset:
+  name: phenobench
+  params: {split: train, scale: 1.0, holdout: {fraction: 0.15, seed: 0, keep: train}}
+monitor:
+  name: phenobench
+  params: {split: train, scale: 1.0, holdout: {fraction: 0.15, seed: 0, keep: holdout}}
+train: {epochs: 30, batch_size: 16, accumulate: 1, lr: 6.0e-5, num_workers: 8}

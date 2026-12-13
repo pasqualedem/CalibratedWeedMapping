@@ -1,0 +1,26 @@
+# Calibrators for the PhenoBench focal-loss models (gamma 1 and 2), same protocol and calibration
+# split as configs/calibration/phenobench_segformer_1cm.yaml.
+#
+#   OMP_NUM_THREADS=4 python main.py grid --function fit_calibrators --config configs/calibration/phenobench_segformer_focal_1cm.yaml
+grid: phenobench_segformer_focal_1cm
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cpu]
+  model:
+    name: [segformer]
+    params:
+      checkpoint: [out/train_segmenter/phenobench_segformer_focal_2026-11-17_16-24-18/run_0/checkpoint.pth, out/train_segmenter/phenobench_segformer_focal_2026-11-17_16-24-18/run_1/checkpoint.pth]
+  dataset:
+    name: [phenobench]
+    params:
+      split: [train]
+      scale: [0.1]
+      holdout: {fraction: [0.15], seed: [0], keep: [holdout]}
+  calibration:
+    methods: [[temperature, matrix, dirichlet]]
+    cv_folds: [5]
+    cv_pixels_per_patch: [32768]

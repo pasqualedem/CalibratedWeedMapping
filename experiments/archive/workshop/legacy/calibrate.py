@@ -3,7 +3,7 @@ import evaluate
 from tqdm.notebook import tqdm
 import torch.nn.functional as F
 
-from calweed.train import CustomLoss
+from legacy.train import CustomLoss
 
 from torch import nn
 

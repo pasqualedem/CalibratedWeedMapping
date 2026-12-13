@@ -8,16 +8,16 @@ import os
 import pickle
 from typing import Iterable, List, Optional, Union
 
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from calweed.model import get_model
-from calweed.recommendation import (
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from legacy.model import get_model
+from legacy.recommendation import (
     ZONES,
     assign_zone,
     calculate_herbicide_usage,
     calculate_weed_coverage,
     apply_tolerance,
 )
-from calweed.superpixel import (
+from legacy.superpixel import (
     compute_superpixels,
     superpixel_statistics,
     pixels_to_area_m2,
@@ -405,7 +405,7 @@ class HerbicideRecommendationSystem:
         """
         import cv2
         from skimage.segmentation import slic
-        from calweed.calibration_metrics import expected_calibration_error_superpixel
+        from legacy.calibration_metrics import expected_calibration_error_superpixel
 
         os.makedirs(output_dir, exist_ok=True)
         
@@ -515,7 +515,7 @@ class HerbicideRecommendationSystem:
         """
         import cv2
         from skimage.segmentation import slic
-        from calweed.calibration_metrics import (
+        from legacy.calibration_metrics import (
             expected_calibration_error_superpixel,
             evaluate_superpixel_decisions,
         )

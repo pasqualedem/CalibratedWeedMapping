@@ -5,7 +5,7 @@ from tqdm import tqdm
 import numpy as np
 
 import evaluate
-from calweed.recommendation import calculate_usage_and_zone, calculate_herbicide_saving_index, THRESHOLDS
+from legacy.recommendation import calculate_usage_and_zone, calculate_herbicide_saving_index, THRESHOLDS
 
 
 def make_predictions(model, test_dataloader, calibrate_fn=None, parameters=None):

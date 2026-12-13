@@ -1,0 +1,24 @@
+# Oracle calibrators, other direction: the PhenoBench 1 cm checkpoint calibrated on WeedMap
+# field 001 (WeedMap's calibration field). See cross_target_oracle.yaml for the rationale.
+#
+#   OMP_NUM_THREADS=4 python main.py grid --function fit_calibrators --config configs/calibration/cross_target_oracle_weedmap.yaml
+grid: cross_target_oracle_weedmap
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cpu]
+  model:
+    name: [segformer]
+    params:
+      checkpoint: [out/train_segmenter/phenobench_segformer_2026-11-13_16-35-44/run_0/checkpoint.pth]
+  dataset:
+    name: [weedmap]
+    params:
+      fields: [["001"]]
+  calibration:
+    methods: [[temperature, matrix, dirichlet]]
+    cv_folds: [5]
+    cv_pixels_per_patch: [32768]

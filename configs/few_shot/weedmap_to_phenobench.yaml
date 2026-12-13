@@ -1,0 +1,27 @@
+# Few-shot recalibration, WeedMap -> PhenoBench (E3): the WeedMap base model deployed on PhenoBench
+# at 1 cm/px, its calibrator refitted on k PhenoBench images.
+#
+#   OMP_NUM_THREADS=4 python main.py run --function few_shot_recalibration --config configs/few_shot/weedmap_to_phenobench.yaml
+#
+# Why these choices:
+# - Pool = the PhenoBench calibration holdout (211 images); test = PhenoBench val (772 images).
+# - k in {1, 5, 10, 25, 50}, 10 repeats with nested draws: the spread over repeats is the
+#   uncertainty a practitioner faces when labelling k images of a new field.
+# - bias (z + b, the label-shift correction) is added to the three calibrators: on WeedMap the
+#   uncalibrated error was one offset, so the cheapest correction is the first to test.
+# - Deployed references: the WeedMap-fitted (source) calibrators, i.e. what one would ship.
+# - Regions of 0.12847 m2, the ground size of WeedMap's 200 superpixels per patch.
+seed: 0
+wandb: {project: calibratedweedmapping, entity: pasqualedem, mode: online}
+device: cpu
+model: {name: segformer, params: {checkpoint: weights/segformer.pth}}
+deployed:
+  - {name: TS_source,  calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_0, method: temperature}}}
+  - {name: MS_source,  calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_0, method: matrix}}}
+  - {name: DIR_source, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_0, method: dirichlet}}}
+pool: {name: phenobench, params: {split: train, scale: 0.1, holdout: {fraction: 0.15, seed: 0, keep: holdout}}}
+test: {name: phenobench, params: {split: val, scale: 0.1}}
+superpixels: {region_m2: 0.12847, compactness: 10.0, sigma: 1.0}
+ece: {n_bins: 10}
+taus: [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]
+few_shot: {ks: [1, 5, 10, 25, 50], repeats: 10, methods: [bias, temperature, matrix, dirichlet]}

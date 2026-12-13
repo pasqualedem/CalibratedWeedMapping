@@ -1,9 +1,31 @@
-RoWeeder/
-experiments/
-weights/
+# --- build / env  (these legitimately appear at any depth)
+__pycache__/
+*.py[cod]
 .venv/
+*.egg-info/
+.pytest_cache/
 
-RedEdge.zip
+# --- data, weights and run outputs (large, machine-local, regenerable)
+# Leading slash matters: an unanchored rule matches a directory of that name at any depth
+# (an unanchored `data/` once excluded MechSeg's own `mechseg/data` package).
+/data/
+/out
+/out/
+/logs/
+/wandb/
+/weights/
+/RoWeeder/
+/RedEdge.zip
 
+# Outputs of the archived workshop scripts (run from the root). experiments/ itself is tracked: it holds the
+# analysis scripts (see experiments/README.md).
+/experiments/train/
+/experiments/test/
+/experiments/qualit/
+/experiments/journal/
 
-**.pyc
+# --- per-user tooling state
+/.claude/
+
+# Written when a copy is staged without .git, so it can still say which code produced a result.
+/.code_version

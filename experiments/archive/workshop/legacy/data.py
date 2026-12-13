@@ -1,4 +1,4 @@
-from calweed.weedmap import WeedMapDataset
+from legacy.weedmap import WeedMapDataset
 from torch.utils.data import DataLoader
 
 

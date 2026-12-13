@@ -1,0 +1,35 @@
+# In-domain benchmark on PhenoBench at 1 cm/px (E1): the PhenoBench model and its calibrators.
+#
+#   OMP_NUM_THREADS=4 python main.py grid --function superpixel_benchmark --config configs/benchmark/phenobench_val_1cm.yaml
+#
+# Why these choices:
+# - Test split = PhenoBench val (772 images; test labels are withheld), resampled by 0.1 to ~1 cm/px.
+#   Calibrators were fitted on the 15% holdout of PhenoBench train (grid phenobench_segformer_1cm).
+# - Regions are set by ground area, matching WeedMap field 003 at 20 / 200 / 400 superpixels per
+#   image (25.693 m2 per patch): 1.2847, 0.12847, 0.06423 m2, i.e. ~1, 8, 16 regions per 1.04 m2 image.
+# - Same thresholds as WeedMap.
+grid: phenobench_val_1cm
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cpu]
+  dataset:
+    name: [phenobench]
+    params:
+      split: [val]
+      scale: [0.1]
+  superpixels:
+    region_m2: [1.2847, 0.12847, 0.06423]
+    compactness: [10.0]
+    sigma: [1.0]
+  ece:
+    n_bins: [10]
+  taus: [[0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]]
+  arms:
+    - - {name: pb,     model: {name: segformer, params: {checkpoint: out/train_segmenter/phenobench_segformer_2026-11-13_16-35-44/run_0/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: pb+TS,  model: {name: segformer, params: {checkpoint: out/train_segmenter/phenobench_segformer_2026-11-13_16-35-44/run_0/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/phenobench_segformer_1cm_2026-11-13_16-48-42/run_0, method: temperature}}}
+      - {name: pb+MS,  model: {name: segformer, params: {checkpoint: out/train_segmenter/phenobench_segformer_2026-11-13_16-35-44/run_0/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/phenobench_segformer_1cm_2026-11-13_16-48-42/run_0, method: matrix}}}
+      - {name: pb+DIR, model: {name: segformer, params: {checkpoint: out/train_segmenter/phenobench_segformer_2026-11-13_16-35-44/run_0/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/phenobench_segformer_1cm_2026-11-13_16-48-42/run_0, method: dirichlet}}}

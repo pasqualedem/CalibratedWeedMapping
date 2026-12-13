@@ -1,0 +1,43 @@
+# Train SegFormer-B0 on PhenoBench with the thesis recipe, at WeedMap's resolution (1 cm/px).
+# The native 1 mm/px side check is configs/train/phenobench_segformer_native.yaml (run on circe).
+#
+#   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 \
+#     python main.py grid --function train_segmenter --config configs/train/phenobench_segformer.yaml
+#
+# Why these choices:
+# - Recipe identical to the WeedMap checkpoints (calweed/pipelines/train.py): CE, AdamW lr 6e-5, batch 16,
+#   30 epochs, no augmentation, no schedule, no model selection. ImageNet-pretrained mit-b0.
+# - PhenoBench (1 mm/px) is resampled by 0.1 to WeedMap's ~1 cm/px: the main protocol
+#   (Pasquale, 2026-11-13), so the two datasets meet at the same ground resolution. Labels are
+#   area-averaged; 94% of the weed area survives as hard labels (checked on 120 images).
+# - 15% of the train images (per acquisition date, seed 0) are held out: they are the calibration
+#   split, like WeedMap field 001. They are only measured during training (`monitor`), never used
+#   for selection. PhenoBench val is the test split (test labels are withheld).
+grid: phenobench_segformer
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cuda]
+  model:
+    name: [segformer]
+  dataset:
+    name: [phenobench]
+    params:
+      split: [train]
+      scale: [0.1]
+      holdout: {fraction: [0.15], seed: [0], keep: [train]}
+  monitor:
+    name: [phenobench]
+    params:
+      split: [train]
+      scale: [0.1]
+      holdout: {fraction: [0.15], seed: [0], keep: [holdout]}
+  train:
+    epochs: [30]
+    batch_size: [16]
+    accumulate: [1]
+    lr: [6.0e-5]
+    num_workers: [4]

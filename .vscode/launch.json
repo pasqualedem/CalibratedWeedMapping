@@ -9,7 +9,7 @@
             "name": "Train",
             "type": "debugpy",
             "request": "launch",
-            "program": "main.py",
+            "program": "experiments/archive/workshop/main.py",
             "console": "integratedTerminal",
             "args": [
                 "train",

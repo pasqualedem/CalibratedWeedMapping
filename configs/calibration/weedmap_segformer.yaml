@@ -1,0 +1,37 @@
+# Fit temperature, matrix and Dirichlet calibrators for the three thesis checkpoints.
+#
+#   OMP_NUM_THREADS=4 python main.py grid --function fit_calibrators --config configs/calibration/weedmap_segformer.yaml
+#
+# Why these choices:
+# - Calibration split = WeedMap field 001, the same split the thesis calibrated on (train 000/002/004,
+#   test 003). Its weed share is 4.69%, against 1.90% on the test field: calibrators are fitted at
+#   2.5x the test prevalence. That is part of the in-domain setting, not something to correct here.
+# - One protocol for every method (calweed/calibration/calibrators.py): eval-mode logits upsampled to label
+#   resolution, mean NLL, L-BFGS from the identity map. The thesis files were fitted with Adam
+#   under model.train() (drop_path 0.1, classifier dropout 0.1 active) and had not converged
+#   (T = 0.6745 after 15 epochs, 0.4582 after 30). The benchmark keeps them as legacy arms.
+# - Dirichlet's ODIR strength is chosen by 5-fold CV over images, not fixed.
+# - CPU is enough: 52 images, 12 parameters at most.
+grid: weedmap_segformer
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cpu]
+  model:
+    name: [segformer]
+    params:
+      checkpoint:
+        - weights/segformer.pth
+        - weights/segformer_focal_gamma1.0.pth
+        - weights/segformer_focal_gamma2.0.pth
+  dataset:
+    name: [weedmap]
+    params:
+      fields: [["001"]]
+  calibration:
+    methods: [[temperature, matrix, dirichlet]]
+    cv_folds: [5]
+    cv_pixels_per_patch: [32768]

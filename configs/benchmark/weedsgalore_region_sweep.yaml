@@ -1,0 +1,40 @@
+# Region-size sweep (the spraying unit): does calibration fitted on pixels still hold, and does
+# thresholding at the cost ratio still work, when decisions are made on coarser ground regions?
+# Same arms as the regret benchmark; regions of 0.01 / 0.032 / 0.12847 / 0.5 m2 of ground (squares of
+# about 10 / 18 / 36 / 71 cm side), a factor ~4 apart. 0.12847 m2 (200 superpixels per WeedMap patch)
+# is the setting of the regret table and is repeated so the sweep is self-contained.
+# The largest size is bounded by the smallest images (PhenoBench, ~1.05 m2 each: 2 regions per image).
+#
+#   OMP_NUM_THREADS=4 python main.py grid --function superpixel_benchmark --config configs/benchmark/weedsgalore_region_sweep.yaml
+grid: weedsgalore_region_sweep
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cpu]
+  dataset:
+    name: [weedsgalore]
+    params:
+      split: [test]
+  superpixels:
+    region_m2: [0.01, 0.032, 0.12847, 0.5]
+    compactness: [10.0]
+    sigma: [1.0]
+  ece:
+    n_bins: [10]
+  taus: [[0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]]
+  arms:
+    - - {name: base, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_0/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: base+TS, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_0/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_segformer_2026-11-17_17-49-34/run_0, method: temperature}}}
+      - {name: base+MS, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_0/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_segformer_2026-11-17_17-49-34/run_0, method: matrix}}}
+      - {name: base+DIR, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_0/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_segformer_2026-11-17_17-49-34/run_0, method: dirichlet}}}
+      - {name: focal2, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_2/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: focal2+TS, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_2/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_segformer_2026-11-17_17-49-34/run_2, method: temperature}}}
+      - {name: focal2+MS, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_2/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_segformer_2026-11-17_17-49-34/run_2, method: matrix}}}
+      - {name: focal2+DIR, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_2/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_segformer_2026-11-17_17-49-34/run_2, method: dirichlet}}}
+      - {name: focal1, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_1/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: focal1+TS, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_1/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_segformer_2026-11-17_17-49-34/run_1, method: temperature}}}
+      - {name: focal1+MS, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_1/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_segformer_2026-11-17_17-49-34/run_1, method: matrix}}}
+      - {name: focal1+DIR, model: {name: segformer, params: {checkpoint: out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_1/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_segformer_2026-11-17_17-49-34/run_1, method: dirichlet}}}

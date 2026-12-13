@@ -1,0 +1,24 @@
+# Calibrators for the three WeedsGalore models, fitted on the dataset's val split (26 images),
+# same protocol as every other fit (calweed/calibration/calibrators.py).
+#
+#   OMP_NUM_THREADS=4 python main.py grid --function fit_calibrators --config configs/calibration/weedsgalore_segformer.yaml
+grid: weedsgalore_segformer
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cpu]
+  model:
+    name: [segformer]
+    params:
+      checkpoint: [out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_0/checkpoint.pth, out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_1/checkpoint.pth, out/train_segmenter/weedsgalore_segformer_2026-11-17_17-44-15/run_2/checkpoint.pth]
+  dataset:
+    name: [weedsgalore]
+    params:
+      split: [val]
+  calibration:
+    methods: [[temperature, matrix, dirichlet]]
+    cv_folds: [5]
+    cv_pixels_per_patch: [32768]

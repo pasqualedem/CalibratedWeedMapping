@@ -1,0 +1,49 @@
+# Cross-dataset shift, WeedMap -> PhenoBench (E2): WeedMap-trained models and WeedMap-fitted
+# calibrators evaluated on PhenoBench val at 1 cm/px.
+#
+#   OMP_NUM_THREADS=4 python main.py grid --function superpixel_benchmark --config configs/benchmark/cross_weedmap_to_phenobench.yaml
+#
+# Arms, cumulative:
+#   pb, pb+TS                  the target-trained model (reference: what in-domain achieves here)
+#   base, focal2               WeedMap models, uncalibrated
+#   +TS/MS/DIR                 calibrators fitted on WeedMap field 001 (the deployed calibrator)
+#   +TS/MS/DIR_oracle          the same models calibrated on the PhenoBench holdout: upper bound
+#                              of what recalibration on the target can recover (E3)
+# Regions and thresholds as in phenobench_val_1cm.yaml.
+grid: cross_weedmap_to_phenobench
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [online]
+  device: [cpu]
+  dataset:
+    name: [phenobench]
+    params:
+      split: [val]
+      scale: [0.1]
+  superpixels:
+    region_m2: [1.2847, 0.12847, 0.06423]
+    compactness: [10.0]
+    sigma: [1.0]
+  ece:
+    n_bins: [10]
+  taus: [[0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]]
+  arms:
+    - - {name: pb,    model: {name: segformer, params: {checkpoint: out/train_segmenter/phenobench_segformer_2026-11-13_16-35-44/run_0/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: pb+TS, model: {name: segformer, params: {checkpoint: out/train_segmenter/phenobench_segformer_2026-11-13_16-35-44/run_0/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/phenobench_segformer_1cm_2026-11-13_16-48-42/run_0, method: temperature}}}
+      - {name: base,             model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: none}}
+      - {name: base+TS,          model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_0, method: temperature}}}
+      - {name: base+MS,          model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_0, method: matrix}}}
+      - {name: base+DIR,         model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_0, method: dirichlet}}}
+      - {name: base+TS_oracle,   model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/cross_target_oracle_2026-11-13_16-52-15/run_0, method: temperature}}}
+      - {name: base+MS_oracle,   model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/cross_target_oracle_2026-11-13_16-52-15/run_0, method: matrix}}}
+      - {name: base+DIR_oracle,  model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/cross_target_oracle_2026-11-13_16-52-15/run_0, method: dirichlet}}}
+      - {name: focal2,           model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: none}}
+      - {name: focal2+TS,        model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_2, method: temperature}}}
+      - {name: focal2+MS,        model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_2, method: matrix}}}
+      - {name: focal2+DIR,       model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_2, method: dirichlet}}}
+      - {name: focal2+TS_oracle, model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/cross_target_oracle_2026-11-13_16-52-15/run_1, method: temperature}}}
+      - {name: focal2+MS_oracle, model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/cross_target_oracle_2026-11-13_16-52-15/run_1, method: matrix}}}
+      - {name: focal2+DIR_oracle, model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/cross_target_oracle_2026-11-13_16-52-15/run_1, method: dirichlet}}}
