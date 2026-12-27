@@ -19,7 +19,7 @@ FUNCTION_TABLE = {
     "train_segmenter": {
         "entry_point": "run_train_segmenter",
         "out_folder": "train_segmenter",
-        "help": "Train SegFormer-B0 with the workshop recipe (CE or focal, AdamW 6e-5, batch 16, fixed epochs, no augmentation).",
+        "help": "Train a segmentation model (SegFormer-B0, MobileNetV4, DINOv3) with the workshop recipe (CE or focal, AdamW 6e-5, batch 16, fixed epochs, no augmentation).",
     },
     "few_shot_recalibration": {
         "entry_point": "run_few_shot_recalibration",

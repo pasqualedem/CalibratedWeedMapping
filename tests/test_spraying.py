@@ -85,3 +85,30 @@ def test_tune_threshold_picks_the_argmax_and_matches_regret():
     assert t == D.threshold_regret(d["tp"], d["fp"], area.sum(), taus, 0.05)[1]
     nb = D.net_benefit(d["tp"], d["fp"], area.sum(), 0.05)
     assert nb[list(taus).index(t)] == nb.max()
+    # 3000 regions leave no two thresholds tied, so every tie rule agrees
+    assert {D.tune_threshold(d["tp"], d["fp"], area.sum(), taus, 0.05, tie) for tie in D.TIE_RULES} == {t}
+
+
+def test_tie_rules_choose_among_thresholds_that_treat_the_same_regions():
+    """One labelled image with two regions, map values 0.07 and 0.33, the second all weed: every
+    threshold in (0.07, 0.33] treats the weedy region only and has the same, maximal, net benefit."""
+    area, weed, mean_p = np.array([100.0, 100.0]), np.array([0.0, 100.0]), np.array([0.07, 0.33])
+    taus = [0.02, 0.05, 0.10, 0.20, 0.30, 0.40]
+    d = D.decisions({"area": area, "sum_p": mean_p * area, "weed": weed}, taus)
+    tune = lambda c, tie: D.tune_threshold(d["tp"], d["fp"], area.sum(), taus, c, tie)   # noqa: E731
+    assert tune(0.05, "lowest") == 0.10 and tune(0.05, "highest") == 0.30 and tune(0.05, "middle") == 0.20
+    assert tune(0.05, "nearest") == 0.10                 # c = 0.05 is not among the tied: the closest above it
+    assert tune(0.20, "nearest") == 0.20                 # c is among the tied: tuning keeps t = c
+    assert tune(0.20, "lowest") == 0.10
+    assert tune(0.05, "nearest") == tune(0.05, D.TIE_RULES[0]) == D.tune_threshold(
+        d["tp"], d["fp"], area.sum(), taus, 0.05)        # the default rule
+    with np.testing.assert_raises(ValueError):
+        tune(0.05, "random")
+
+
+def test_decisions_keep_fractional_areas():
+    """Weed areas that are not whole pixels (PhenoBench labels are class fractions) are summed as they are."""
+    area, weed, mean_p = np.array([10.0, 10.0]), np.array([0.6, 2.7]), np.array([0.1, 0.4])
+    d = D.decisions_from_means(mean_p, area, weed, [0.05, 0.2])
+    assert d["tp"].tolist() == [0.6 + 2.7, 2.7] and d["fn"].tolist() == [0.0, 0.6]
+    assert d["fp"].tolist() == [(10 - 0.6) + (10 - 2.7), 10 - 2.7] and d["weed"][0] == 0.6 + 2.7

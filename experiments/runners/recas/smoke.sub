@@ -1,0 +1,15 @@
+# ReCaS smoke test (one H100, well under an hour): smoke.sh.
+#   cd ~/CalibratedWeedMapping && condor_submit experiments/runners/recas/smoke.sub
+universe       = vanilla
+executable     = $ENV(PWD)/experiments/runners/recas/smoke.sh
+environment    = "CALWEED_ROOT=$ENV(PWD)"
+output         = condor/logs/smoke.out
+error          = condor/logs/smoke.err
+log            = condor/logs/smoke.log
+request_cpus   = 6
+request_gpus   = 1
+request_memory = 32GB
+request_disk   = 4GB
++JobFlavour    = "longlunch"
+periodic_remove = (JobStatus == 2) && ((time() - EnteredCurrentStatus) > 3 * 3600)
+queue

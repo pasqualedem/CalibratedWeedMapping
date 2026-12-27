@@ -1,5 +1,5 @@
 """
-`main.py run --function train_segmenter`: train SegFormer-B0 with the workshop recipe.
+`main.py run --function train_segmenter`: train a segmentation model with the workshop recipe.
 
 The recipe is the one the WeedMap checkpoints were trained with: cross-entropy on logits upsampled
 to label resolution, AdamW over all weights at lr 6e-5, batch 16, shuffled, a fixed number of epochs
@@ -10,7 +10,8 @@ lacks memory; it does not change the effective batch.
 Config:
     seed: 0
     device: cuda
-    model:   {name: segformer, params: {checkpoint: null}}            # ImageNet-pretrained encoder
+    model:   {name: segformer, params: {checkpoint: null}}            # pretrained encoder, fresh head;
+             # or mobilenetv4 / dinov3: the recipe is the same for every model
     dataset: {name: phenobench, params: {split: train, holdout: {fraction: 0.15, seed: 0, keep: train}, scale: 1.0}}
     monitor: {name: phenobench, params: {split: train, holdout: {fraction: 0.15, seed: 0, keep: holdout}, scale: 1.0}}
     train:   {epochs: 30, batch_size: 16, accumulate: 1, lr: 6.0e-5, num_workers: 4}

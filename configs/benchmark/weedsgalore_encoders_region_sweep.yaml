@@ -1,0 +1,48 @@
+# Generated for the encoder comparison (MobileNetV4, DINOv3; Pasquale 2026-12-16) from
+# out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25 and out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20. Same protocol as the SegFormer config it mirrors (configs/benchmark/weedsgalore_region_sweep.yaml and the regret config); only the models differ.
+# One sweep per model (arms value 0: mobilenetv4, 1: dinov3), arm names as for SegFormer so the reports
+# read it unchanged. The 0.12847 m2 run is the threshold-regret setting (same regions, thresholds and
+# bins as the regret configs). Test split: test (native 2.5 mm/px).
+grid: weedsgalore_encoders_region_sweep
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [offline]
+  device: [cpu]
+  dataset:
+    name: [weedsgalore]
+    params: {split: [test]}
+  superpixels:
+    region_m2: [0.01, 0.032, 0.12847, 0.5]
+    compactness: [10.0]
+    sigma: [1.0]
+  ece:
+    n_bins: [10]
+  taus: [[0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]]
+  arms:
+    - - {name: base, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_0/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: base+TS, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_0/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_0, method: temperature}}}
+      - {name: base+MS, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_0/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_0, method: matrix}}}
+      - {name: base+DIR, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_0/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_0, method: dirichlet}}}
+      - {name: focal2, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_3/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: focal2+TS, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_3/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_1, method: temperature}}}
+      - {name: focal2+MS, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_3/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_1, method: matrix}}}
+      - {name: focal2+DIR, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_3/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_1, method: dirichlet}}}
+      - {name: focal1, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_2/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: focal1+TS, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_2/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_2, method: temperature}}}
+      - {name: focal1+MS, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_2/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_2, method: matrix}}}
+      - {name: focal1+DIR, model: {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_2/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_2, method: dirichlet}}}
+    - - {name: base, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_1/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: base+TS, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_1/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_3, method: temperature}}}
+      - {name: base+MS, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_1/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_3, method: matrix}}}
+      - {name: base+DIR, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_1/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_3, method: dirichlet}}}
+      - {name: focal2, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_5/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: focal2+TS, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_5/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_4, method: temperature}}}
+      - {name: focal2+MS, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_5/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_4, method: matrix}}}
+      - {name: focal2+DIR, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_5/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_4, method: dirichlet}}}
+      - {name: focal1, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_4/checkpoint.pth}}, calibrator: {name: none}}
+      - {name: focal1+TS, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_4/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_5, method: temperature}}}
+      - {name: focal1+MS, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_4/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_5, method: matrix}}}
+      - {name: focal1+DIR, model: {name: dinov3, params: {checkpoint: out/train_segmenter/weedsgalore_encoders_2026-12-16_12-44-25/run_4/checkpoint.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedsgalore_encoders_2026-12-16_15-02-20/run_5, method: dirichlet}}}

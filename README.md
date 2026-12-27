@@ -39,7 +39,7 @@ uv run pytest                    # CPU, ~15 s; the dataset tests skip without da
 | understand the measurements | `docs/method.md` | |
 | reproduce a result | `docs/experiments.md` | `uv run python main.py grid --function <name> --config configs/...` |
 | add a dataset, model, loss, calibrator or spraying unit | `docs/extending.md` | `uv run pytest` |
-| analyse finished runs | `calweed/analysis/benchmark_run.py` | `BenchmarkRun("out/superpixel_benchmark/<grid>/run_0")` |
+| analyse finished runs | `calweed/analysis/benchmark_run.py`, `label_budget.py` | `BenchmarkRun("out/superpixel_benchmark/<grid>/run_0")`, `load_label_budget("out/label_budget/<grid>/run_0")` |
 
 ## `main.py`
 
@@ -50,7 +50,7 @@ uv run python main.py grid --function <name> --config <yaml>                    
 
 | function | does |
 |---|---|
-| `train_segmenter` | train SegFormer-B0 with the workshop recipe (cross-entropy or focal loss) |
+| `train_segmenter` | train a segmentation model (SegFormer-B0, MobileNetV4, DINOv3) with the workshop recipe (cross-entropy or focal loss) |
 | `fit_calibrators` | fit temperature, bias, matrix and Dirichlet calibrators for one checkpoint |
 | `superpixel_benchmark` | score model + calibrator arms on a test split: pixel and region calibration, decisions at every threshold, accuracy |
 | `label_budget` | k labelled images spent on calibrating vs on tuning the threshold |
@@ -67,7 +67,7 @@ Built by name from YAML through a registry; anything outside the repo can be nam
 | namespace | registered |
 |---|---|
 | `dataset` | `weedmap`, `phenobench`, `weedsgalore` |
-| `model` | `segformer` |
+| `model` | `segformer` (SegFormer-B0), `mobilenetv4` (MobileNetV4-Conv-S), `dinov3` (DINOv3 ViT-B/16); the last two share SegFormer's all-MLP head |
 | `calibrator` | `none`, `fitted` (from a `fit_calibrators` run), `legacy` (a workshop pickle) |
 
 ## Repository layout

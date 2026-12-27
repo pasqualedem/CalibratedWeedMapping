@@ -1,0 +1,16 @@
+# Any one CPU-only grid (8 cores, no GPU): the function and config are given at submit time.
+#   cd ~/CalibratedWeedMapping && condor_submit experiments/runners/recas/cpu.sub \
+#        -append "function=superpixel_benchmark" -append "config=configs/benchmark/<name>.yaml" -append queue
+universe       = vanilla
+executable     = $ENV(PWD)/experiments/runners/recas/job.sh
+arguments      = $(function) $(config)
+environment    = "CALWEED_ROOT=$ENV(PWD) OMP_NUM_THREADS=8"
+output         = condor/logs/cpu_$(Cluster).out
+error          = condor/logs/cpu_$(Cluster).err
+log            = condor/logs/cpu.log
+request_cpus   = 8
+request_gpus   = 0
+request_memory = 32GB
+request_disk   = 4GB
++JobFlavour    = "tomorrow"
+periodic_remove = (JobStatus == 2) && ((time() - EnteredCurrentStatus) > 30 * 3600)

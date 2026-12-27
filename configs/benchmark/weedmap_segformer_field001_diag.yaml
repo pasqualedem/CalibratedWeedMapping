@@ -1,0 +1,35 @@
+# Diagnostic (2026-12-16), as weedmap_encoders_field001_diag.yaml for SegFormer: the arms of
+# weedmap_region_sweep.yaml evaluated on field 001, the calibration field itself, at the regret region
+# size. In-sample by construction: not a test result. Offline W&B (a diagnostic).
+grid: weedmap_segformer_field001_diag
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [offline]
+  device: [cpu]
+  dataset:
+    name: [weedmap]
+    params:
+      fields: [["001"]]
+  superpixels:
+    region_m2: [0.12847]
+    compactness: [10.0]
+    sigma: [1.0]
+  ece:
+    n_bins: [10]
+  taus: [[0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]]
+  arms:
+    - - {name: base,           model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: none}}
+      - {name: base+TS,        model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_0, method: temperature}}}
+      - {name: base+MS,        model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_0, method: matrix}}}
+      - {name: base+DIR,       model: {name: segformer, params: {checkpoint: weights/segformer.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_0, method: dirichlet}}}
+      - {name: focal2,           model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: none}}
+      - {name: focal2+TS,        model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_2, method: temperature}}}
+      - {name: focal2+MS,        model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_2, method: matrix}}}
+      - {name: focal2+DIR,       model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma2.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_2, method: dirichlet}}}
+      - {name: focal1,     model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma1.0.pth}}, calibrator: {name: none}}
+      - {name: focal1+TS,  model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma1.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_1, method: temperature}}}
+      - {name: focal1+MS,  model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma1.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_1, method: matrix}}}
+      - {name: focal1+DIR, model: {name: segformer, params: {checkpoint: weights/segformer_focal_gamma1.0.pth}}, calibrator: {name: fitted, params: {run: out/fit_calibrators/weedmap_segformer_2026-11-13_15-35-00/run_1, method: dirichlet}}}

@@ -15,6 +15,7 @@ dependencies = [
     "pillow",
     "pyyaml>=6.0.2",
     "scikit-image>=0.25.2",
+    "timm>=1.0.30",                # MobileNetV4 and DINOv3 encoders (DINOv3 needs >= 1.0.20)
     "torch>=2.7.0",
     "torchvision>=0.22.0",
     "transformers>=4.51.3",
@@ -31,7 +32,6 @@ archive = [
     "lovely-tensors>=0.1.18",
     "notebook>=7.4.2",
     "scikit-learn>=1.6.1",
-    "timm>=1.0.15",
     "tqdm>=4.67.1",
 ]
 

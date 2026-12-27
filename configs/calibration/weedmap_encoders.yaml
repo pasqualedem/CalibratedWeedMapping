@@ -1,0 +1,25 @@
+# Generated for the encoder comparison (MobileNetV4, DINOv3; Pasquale 2026-12-16) from
+# out/train_segmenter/weedmap_encoders_2026-12-16_12-25-57. Same protocol as the SegFormer config it mirrors (configs/calibration/weedmap_segformer*.yaml); only the models differ.
+# Calibration split: field 001. Runs: mobilenetv4 base/focal2/focal1, then dinov3.
+grid: weedmap_encoders
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [offline]
+  device: [cpu]
+  model:
+    - {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedmap_encoders_2026-12-16_12-25-57/run_0/checkpoint.pth}}
+    - {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedmap_encoders_2026-12-16_12-25-57/run_3/checkpoint.pth}}
+    - {name: mobilenetv4, params: {checkpoint: out/train_segmenter/weedmap_encoders_2026-12-16_12-25-57/run_2/checkpoint.pth}}
+    - {name: dinov3, params: {checkpoint: out/train_segmenter/weedmap_encoders_2026-12-16_12-25-57/run_1/checkpoint.pth}}
+    - {name: dinov3, params: {checkpoint: out/train_segmenter/weedmap_encoders_2026-12-16_12-25-57/run_5/checkpoint.pth}}
+    - {name: dinov3, params: {checkpoint: out/train_segmenter/weedmap_encoders_2026-12-16_12-25-57/run_4/checkpoint.pth}}
+  dataset:
+    name: [weedmap]
+    params: {fields: [["001"]]}
+  calibration:
+    methods: [[temperature, matrix, dirichlet]]
+    cv_folds: [5]
+    cv_pixels_per_patch: [32768]

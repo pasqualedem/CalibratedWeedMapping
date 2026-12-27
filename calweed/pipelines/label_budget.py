@@ -5,7 +5,8 @@ An operator has a weed map and k labelled images of the field. Either
   calibrate   fit a calibrator on the k images, then spray at the cost ratio (t = c) for every c;
   tune        keep the map uncalibrated and, for each cost ratio c separately, pick the grid
               threshold that maximises net benefit on the k images (generous to tuning: one
-              threshold per cost, chosen with the same images).
+              threshold per cost, chosen with the same images). With few images several thresholds
+              tie; every rule of `decision.TIE_RULES` is recorded, one row each (column `tie`).
 Both are scored on the test split. Draws: `repeats` random permutations of the label pool; within a
 repeat the k images are the first k of the permutation (nested). References on the same test split:
 uncalibrated at t = c; uncalibrated with the threshold tuned on the test labels (oracle tuning);
@@ -20,8 +21,10 @@ Config:
     costs:       [0.02, 0.05, 0.10]       (each must be in taus)
     budget:      {ks: [1, 2, 5, 10, 25], repeats: 10, methods: [temperature, matrix]}
 
-Writes: params.yaml, log.log, results.csv (kind, k, repeat, method, cost, threshold, net_benefit,
-net_benefit_rel = NB / test prevalence), summary.yaml.
+Writes: params.yaml, log.log, results.csv (kind, k, repeat, method, tie, cost, threshold, net_benefit,
+net_benefit_rel = NB / test prevalence; `tie` is empty except for kind = tune), summary.yaml (medians
+of the tuned threshold under the default tie rule). Read results.csv with
+`calweed.analysis.load_label_budget`, which keeps the tuned rows of one tie rule.
 """
 from __future__ import annotations
 
@@ -66,9 +69,9 @@ def run_label_budget(params, run_name=None, log_params=True, log_on_file=True):
 
     rows = []
 
-    def record(kind, k, rep, method, c, t, nb):
-        rows.append({"kind": kind, "k": k, "repeat": rep, "method": method, "cost": c, "threshold": t,
-                     "net_benefit": nb, "net_benefit_rel": nb / prev})
+    def record(kind, k, rep, method, c, t, nb, tie=""):
+        rows.append({"kind": kind, "k": k, "repeat": rep, "method": method, "tie": tie, "cost": c,
+                     "threshold": t, "net_benefit": nb, "net_benefit_rel": nb / prev})
 
     for c in costs:
         record("uncalibrated", 0, 0, "none", c, c, nb_test(test_raw, c, c))
@@ -86,8 +89,9 @@ def run_label_budget(params, run_name=None, log_params=True, log_on_file=True):
             sel = order[:k]
             pc = pool_raw[sel].sum(0)
             for c in costs:
-                t = D.tune_threshold(pc[:, 0], pc[:, 1], pc[0, 3] + pc[0, 4], taus, c)
-                record("tune", k, rep, "none", c, t, nb_test(test_raw, t, c))
+                for tie in D.TIE_RULES:
+                    t = D.tune_threshold(pc[:, 0], pc[:, 1], pc[0, 3] + pc[0, 4], taus, c, tie)
+                    record("tune", k, rep, "none", c, t, nb_test(test_raw, t, c), tie)
             for m in methods:
                 counts = test.counts(pool.fit(sel.tolist(), m, run.seed), taus).sum(0)
                 for c in costs:
@@ -96,7 +100,8 @@ def run_label_budget(params, run_name=None, log_params=True, log_on_file=True):
 
     run.write_records("results.csv", rows)
     median = {f"{kind}/{m}/k={k}/c={c:.2f}": float(np.median([r["net_benefit_rel"] for r in rows if
-                                                              r["kind"] == kind and r["method"] == m and r["k"] == k and r["cost"] == c]))
+                                                              r["kind"] == kind and r["method"] == m and r["k"] == k and r["cost"] == c
+                                                              and r["tie"] in ("", D.TIE_RULES[0])]))
               for kind, m in [("tune", "none")] + [("calibrate", m) for m in methods] for k in ks for c in costs}
     summary = run.write_summary({"n_test": test.n, "n_pool": pool.n, "prevalence": float(prev), "ks": ks,
                                  "repeats": repeats, "methods": methods, "costs": costs, "median_rel_nb": median})

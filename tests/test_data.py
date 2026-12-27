@@ -22,6 +22,20 @@ def test_weedmap_decoding_matches_grayscale_values():
         assert item["rgb"].shape == (*item["target"].shape, 3) and item["rgb"].dtype == np.uint8
 
 
+@pytest.mark.skipif(not (WEEDMAP / "003").exists(), reason="WeedMap not linked under data/")
+def test_weedmap_columns_split_a_field_into_disjoint_parts():
+    from calweed.data import WeedMap
+    from calweed.data.weedmap import WEEDMAP_GRID_COLS
+    for field, n_cols in WEEDMAP_GRID_COLS.items():
+        n = len(WeedMap(fields=[field]))
+        assert n % n_cols == 0                               # the grid width divides the patch count
+    full = WeedMap(fields=["003"])
+    left, right = WeedMap(fields=["003"], columns=[0, 7]), WeedMap(fields=["003"], columns=[7, 13])
+    assert (len(left), len(right)) == (5 * 7, 5 * 6)
+    assert set(left.index).isdisjoint(right.index) and set(left.index) | set(right.index) == set(full.index)
+    assert ("003", "13.png") in left.index and ("003", "12.png") in right.index   # row 1 col 0; row 0 col 12
+
+
 @pytest.mark.skipif(not (PHENOBENCH / "train").exists(), reason="PhenoBench not linked under data/")
 def test_phenobench_partial_classes_fold_into_crop_and_weed():
     from calweed.data import PhenoBench

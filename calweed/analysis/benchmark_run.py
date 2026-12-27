@@ -44,19 +44,48 @@ class BenchmarkRun:
         if os.path.exists(cpath):
             c = np.load(cpath)
             self.conf = {a: c[a].astype(np.int64) for a in self.arms}
-        dec = pd.read_csv(os.path.join(path, "decisions.csv"))
-        dec["i"] = dec["image"].map(pos)
-        self.taus = sorted(dec["tau"].unique())
-        self.counts = {}
-        for a in self.arms:
-            d = dec[dec.arm == a].sort_values(["i", "tau"])
-            self.counts[a] = d[["tp", "fp", "fn", "weed", "clean"]].to_numpy(float).reshape(self.n, len(self.taus), 5)
+        self.taus = sorted(float(t) for t in self.params["taus"])
+        self.counts = {a: self._counts(a) for a in self.arms}
         nll = pd.read_csv(os.path.join(path, "nll.csv"))
         nll["i"] = nll["image"].map(pos)
         self.nll_arr = {}
         for a in self.arms:
             d = nll[nll.arm == a].sort_values("i")
             self.nll_arr[a] = (d["nll_sum"].to_numpy(), d["n_pixels"].to_numpy())
+
+    def _counts(self, a):
+        """Decision counts per image and threshold [n_images, n_taus, 5] (order: decision.COUNTS), from the
+        regions. They are areas in pixels and need not be whole numbers (PhenoBench labels are class
+        fractions), which is why they are not read from decisions.csv: runs made before 18/12/2026
+        stored them truncated to integers there."""
+        r = self.reg[a]
+        weed = r["true_frac"] * r["area"]
+        return np.stack([D.count_array(D.decisions_from_means(r["mean_p"][sel], r["area"][sel], weed[sel], self.taus))
+                         for sel in self.reg_idx[a]])
+
+    @classmethod
+    def concat(cls, runs):
+        """Several runs over disjoint images, with the same arms and thresholds (e.g. the two halves of a
+        field, each calibrated on the other), pooled into one: images are numbered in run order and
+        every statistic is then pooled over all of them, as for a single run."""
+        first = runs[0]
+        assert all(r.arms == first.arms and r.taus == first.taus for r in runs), "runs differ in arms or taus"
+        images = [im for r in runs for im in r.images]
+        assert len(set(images)) == len(images), "runs share images"
+        out = cls.__new__(cls)
+        out.path = [r.path for r in runs]
+        out.params, out.region_m2, out.n_segments = first.params, first.region_m2, first.n_segments
+        out.arms, out.taus, out.images, out.n = first.arms, first.taus, images, len(images)
+        starts = np.cumsum([0] + [r.n for r in runs[:-1]])
+        out.reg = {a: {k: np.concatenate([r.reg[a][k] + (s if k == "image" else 0) for r, s in zip(runs, starts)])
+                       for k in ("image", "mean_p", "true_frac", "area")} for a in out.arms}
+        out.reg_idx = {a: [np.flatnonzero(out.reg[a]["image"] == i) for i in range(out.n)] for a in out.arms}
+        out.hist = {a: np.concatenate([r.hist[a] for r in runs]) for a in out.arms}
+        out.conf = None if any(r.conf is None for r in runs) else \
+            {a: np.concatenate([r.conf[a] for r in runs]) for a in out.arms}
+        out.counts = {a: np.concatenate([r.counts[a] for r in runs]) for a in out.arms}
+        out.nll_arr = {a: tuple(np.concatenate([r.nll_arr[a][j] for r in runs]) for j in (0, 1)) for a in out.arms}
+        return out
 
     @property
     def all(self):

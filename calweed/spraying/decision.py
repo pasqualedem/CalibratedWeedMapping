@@ -39,8 +39,12 @@ COUNTS = ("tp", "fp", "fn", "weed", "clean")
 
 def decisions(stats: dict, taus) -> dict:
     """Pixel counts of the treat-iff-mean-probability->=tau rule, one entry per tau."""
-    area, weed = stats["area"], stats["weed"]
-    mean_p = stats["sum_p"] / area
+    return decisions_from_means(stats["sum_p"] / stats["area"], stats["area"], stats["weed"], taus)
+
+
+def decisions_from_means(mean_p, area, weed, taus) -> dict:
+    """`decisions` for regions given by their map value p_r, area A_r and weed area W_r (which need
+    not be whole pixels: PhenoBench labels are class fractions)."""
     taus = np.asarray(taus, dtype=np.float64)
     treated = mean_p[None, :] >= taus[:, None]                      # [T, R]
     tp = (treated * weed[None, :]).sum(1)
@@ -92,8 +96,34 @@ def threshold_regret(tp, fp, n, thresholds, cost):
     return float(nb.max() - nb[thresholds.index(float(cost))]), float(thresholds[int(nb.argmax())])
 
 
-def tune_threshold(tp, fp, n, thresholds, cost):
+#: How `tune_threshold` chooses among grid thresholds with the same net benefit; the first is the default.
+TIE_RULES = ("nearest", "lowest", "middle", "highest")
+
+
+def tune_threshold(tp, fp, n, thresholds, cost, tie: str = "nearest"):
     """The grid threshold that maximises NB at cost ratio `cost` on the data the counts come from
-    (labelled images): what an operator does with an uncalibrated map and k labelled images."""
+    (labelled images): what an operator does with an uncalibrated map and k labelled images.
+
+    Neighbouring thresholds tie whenever no region of those images has a map value between them (they
+    treat the same regions), which is the rule rather than the exception with a few images. `tie`
+    chooses among the tied thresholds, and the choice matters on other images:
+        nearest   the one closest to the cost ratio, the threshold used without labels: tuning moves
+                  away from t = c only as far as the labelled images ask (the lower of two equally near)
+        lowest    treats the most area
+        highest   treats the least area
+        middle    the central one (the upper of two)
+    """
+    thresholds = np.asarray(thresholds, float)
     nb = net_benefit_matrix(tp, fp, n, thresholds, [cost])[:, 0]
-    return float(np.asarray(thresholds, float)[int(nb.argmax())])
+    tied = np.flatnonzero(nb == nb.max())
+    if tie == "nearest":
+        k = tied[np.abs(thresholds[tied] - cost).argmin()]
+    elif tie == "lowest":
+        k = tied[0]
+    elif tie == "highest":
+        k = tied[-1]
+    elif tie == "middle":
+        k = tied[len(tied) // 2]
+    else:
+        raise ValueError(f"unknown tie rule {tie!r}; expected one of {TIE_RULES}")
+    return float(thresholds[k])

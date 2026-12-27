@@ -1,0 +1,24 @@
+# Region-size sweep (threshold regret at 0.12847 m2) and equal label budget of the MobileNetV4 and
+# DINOv3 models (CPU only): one job per dataset and function, once fit_encoders.sub has finished.
+#   cd ~/CalibratedWeedMapping && condor_submit experiments/runners/recas/evaluate_encoders.sub
+universe       = vanilla
+executable     = $ENV(PWD)/experiments/runners/recas/job.sh
+arguments      = $(function) $(config)
+environment    = "CALWEED_ROOT=$ENV(PWD) OMP_NUM_THREADS=8"
+output         = condor/logs/$(function)_$(Process).out
+error          = condor/logs/$(function)_$(Process).err
+log            = condor/logs/evaluate_encoders.log
+request_cpus   = 8
+request_gpus   = 0
+request_memory = 32GB
+request_disk   = 4GB
++JobFlavour    = "tomorrow"
+periodic_remove = (JobStatus == 2) && ((time() - EnteredCurrentStatus) > 30 * 3600)
+queue function, config from (
+  superpixel_benchmark configs/benchmark/weedmap_encoders_region_sweep.yaml
+  superpixel_benchmark configs/benchmark/phenobench_encoders_region_sweep.yaml
+  superpixel_benchmark configs/benchmark/weedsgalore_encoders_region_sweep.yaml
+  label_budget configs/label_budget/weedmap_encoders.yaml
+  label_budget configs/label_budget/phenobench_encoders.yaml
+  label_budget configs/label_budget/weedsgalore_encoders.yaml
+)

@@ -1,0 +1,17 @@
+# Fit the calibrators of the MobileNetV4 and DINOv3 checkpoints (CPU only): one job per dataset,
+# configs/calibration/<dataset>_encoders.yaml (written once train_encoders.sub has finished).
+#   cd ~/CalibratedWeedMapping && condor_submit experiments/runners/recas/fit_encoders.sub
+universe       = vanilla
+executable     = $ENV(PWD)/experiments/runners/recas/job.sh
+arguments      = fit_calibrators configs/calibration/$(dataset)_encoders.yaml
+environment    = "CALWEED_ROOT=$ENV(PWD) OMP_NUM_THREADS=8"
+output         = condor/logs/fit_$(dataset).out
+error          = condor/logs/fit_$(dataset).err
+log            = condor/logs/fit_encoders.log
+request_cpus   = 8
+request_gpus   = 0
+request_memory = 32GB
+request_disk   = 4GB
++JobFlavour    = "tomorrow"
+periodic_remove = (JobStatus == 2) && ((time() - EnteredCurrentStatus) > 30 * 3600)
+queue dataset in (weedmap, phenobench, weedsgalore)

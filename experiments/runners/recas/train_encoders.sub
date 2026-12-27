@@ -1,0 +1,17 @@
+# Train MobileNetV4 and DINOv3 on the three datasets: one job per dataset, each the 6-run grid of
+# configs/train/<dataset>_encoders.yaml (2 models x CE / focal gamma=1 / focal gamma=2) on one H100.
+#   cd ~/CalibratedWeedMapping && condor_submit experiments/runners/recas/train_encoders.sub
+universe       = vanilla
+executable     = $ENV(PWD)/experiments/runners/recas/job.sh
+arguments      = train_segmenter configs/train/$(dataset)_encoders.yaml
+environment    = "CALWEED_ROOT=$ENV(PWD)"
+output         = condor/logs/train_$(dataset).out
+error          = condor/logs/train_$(dataset).err
+log            = condor/logs/train_encoders.log
+request_cpus   = 6
+request_gpus   = 1
+request_memory = 32GB
+request_disk   = 4GB
++JobFlavour    = "tomorrow"
+periodic_remove = (JobStatus == 2) && ((time() - EnteredCurrentStatus) > 30 * 3600)
+queue dataset in (weedmap, phenobench, weedsgalore)

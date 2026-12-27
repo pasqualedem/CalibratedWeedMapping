@@ -22,8 +22,10 @@ class MyData(ItemDataset):
 
 A function registered under `model` that takes `checkpoint=None, device="cpu"` and returns a module
 whose `forward(pixel_values=x)` returns an object with `.logits` of shape [B, 3, h, w]
-(`calweed/models/segformer.py` is the reference). `train_segmenter` trains it; every other pipeline
-loads it with a checkpoint.
+(`calweed/models/segformer.py` is the reference). A pretrained encoder that returns a feature
+pyramid can reuse the shared head instead: `EncoderMLPHead` in `calweed/models/mlp_head.py`, as
+`mobilenetv4.py` and `dinov3.py` do. `train_segmenter` trains it; every other pipeline loads it
+with a checkpoint.
 
 ## A training loss
 

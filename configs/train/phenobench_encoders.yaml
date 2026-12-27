@@ -1,0 +1,48 @@
+# Train the two other encoders of the architecture comparison, MobileNetV4-Conv-S and DINOv3 ViT-B/16
+# (calweed/models/), on PhenoBench (1 cm/px): cross-entropy, focal gamma=1, focal gamma=2. Pasquale (2026-12-16): "Just
+# one model is not enough for a journal, test MobileNetV4 and another SOTA model with all experiments
+# again"; "DinoV3 is mandatory".
+#
+#   python main.py grid --function train_segmenter --config configs/train/phenobench_encoders.yaml   (on ReCaS, one H100)
+#
+# Why these choices:
+# - Everything but the encoder is the SegFormer setting: same all-MLP head, thesis recipe (AdamW 6e-5 over
+#   all weights, batch 16, 30 epochs, no augmentation, no schedule, no model selection), same splits.
+# - Runs: 0 mobilenetv4 CE, 1 dinov3 CE, 2/3 mobilenetv4 focal gamma=1/2, 4/5 dinov3 focal gamma=1/2.
+# - W&B offline: there is no W&B key on ReCaS; the runs are synced from gandalf afterwards.
+# - PhenoBench resampled to WeedMap's ~1 cm/px (scale 0.1), 15% of train held out per date as the
+#   calibration split (measured only), val as test: as configs/train/phenobench_segformer.yaml.
+grid: phenobench_encoders
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [offline]
+  device: [cuda]
+  model:
+    name: [mobilenetv4, dinov3]
+  loss:
+    name: [cross_entropy]
+  dataset:
+    name: [phenobench]
+    params:
+      split: [train]
+      scale: [0.1]
+      holdout: {fraction: [0.15], seed: [0], keep: [train]}
+  monitor:
+    name: [phenobench]
+    params:
+      split: [train]
+      scale: [0.1]
+      holdout: {fraction: [0.15], seed: [0], keep: [holdout]}
+  train:
+    epochs: [30]
+    batch_size: [16]
+    accumulate: [1]
+    lr: [6.0e-5]
+    num_workers: [4]
+other_grids:
+  - loss:
+      name: [focal]
+      gamma: [1.0, 2.0]

@@ -1,0 +1,30 @@
+# Generated for the encoder comparison (MobileNetV4, DINOv3; Pasquale 2026-12-16) from
+# out/train_segmenter/phenobench_encoders_2026-12-16_12-37-45. Same protocol as the SegFormer config it mirrors (configs/label_budget/phenobench.yaml); only the models differ.
+# Pool: the 15% train holdout; test: val (1 cm/px). Runs: mobilenetv4 base/focal2/focal1, then dinov3.
+grid: label_budget_phenobench_encoders
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [offline]
+  device: [cpu]
+  model:
+    - {name: mobilenetv4, params: {checkpoint: out/train_segmenter/phenobench_encoders_2026-12-16_12-37-45/run_0/checkpoint.pth}}
+    - {name: mobilenetv4, params: {checkpoint: out/train_segmenter/phenobench_encoders_2026-12-16_12-37-45/run_3/checkpoint.pth}}
+    - {name: mobilenetv4, params: {checkpoint: out/train_segmenter/phenobench_encoders_2026-12-16_12-37-45/run_2/checkpoint.pth}}
+    - {name: dinov3, params: {checkpoint: out/train_segmenter/phenobench_encoders_2026-12-16_12-37-45/run_1/checkpoint.pth}}
+    - {name: dinov3, params: {checkpoint: out/train_segmenter/phenobench_encoders_2026-12-16_12-37-45/run_5/checkpoint.pth}}
+    - {name: dinov3, params: {checkpoint: out/train_segmenter/phenobench_encoders_2026-12-16_12-37-45/run_4/checkpoint.pth}}
+  pool: {name: [phenobench], params: {split: [train], scale: [0.1], holdout: {fraction: [0.15], seed: [0], keep: [holdout]}}}
+  test: {name: [phenobench], params: {split: [val], scale: [0.1]}}
+  superpixels:
+    region_m2: [0.12847]
+    compactness: [10.0]
+    sigma: [1.0]
+  taus: [[0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]]
+  costs: [[0.02, 0.05, 0.10]]
+  budget:
+    ks: [[1, 2, 5, 10, 25]]
+    repeats: [10]
+    methods: [[temperature, matrix]]

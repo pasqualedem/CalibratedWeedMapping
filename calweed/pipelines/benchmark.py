@@ -18,6 +18,7 @@ Writes into the run directory everything the reports need, per image, so they ca
 bootstrap over images (calweed.analysis.BenchmarkRun reads it back):
     params.yaml, log.log
     decisions.csv     image, group, arm, tau, tp, fp, fn, weed, clean, n_treated_regions, n_regions
+                      (a readable copy: BenchmarkRun derives the same counts from regions.npz)
     regions.npz       per arm: image index, mean weed probability, true weed fraction, area of every region
     pixel_hist.npz    per arm: [n_images, 3, n_fine] fine histograms (count, sum p, sum y) of pixel
                       weed probabilities, and the fine bin edges
@@ -85,7 +86,9 @@ def run_superpixel_benchmark(params, run_name=None, log_params=True, log_on_file
             r["true_frac"].append(st["weed"] / st["area"])
             r["area"].append(st["area"])
             for k, tau in enumerate(taus):
-                dec_rows.append((item["id"], item["group"], n, tau, *(int(d[c][k]) for c in DECISION_COLUMNS[4:])))
+                # areas stay floats: with fractional labels (PhenoBench) a weed area is not a whole number
+                dec_rows.append((item["id"], item["group"], n, tau, *(float(d[c][k]) for c in D.COUNTS),
+                                 int(d["n_treated_regions"][k]), int(d["n_regions"][k])))
         if (i + 1) % 10 == 0 or i + 1 == len(data):
             el = time.time() - t0
             log.info(f"[{i + 1}/{len(data)}] {el:.0f}s elapsed, ~{el / (i + 1) * (len(data) - i - 1):.0f}s left")
