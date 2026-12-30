@@ -9,7 +9,7 @@ figures are then computed from the run directories by report scripts that use on
 
 | result | function | config |
 |---|---|---|
-| segmentation models (PhenoBench, WeedsGalore; WeedMap ones are the workshop's `weights/`) | `train_segmenter` | `configs/train/*.yaml` |
+| segmentation models (the WeedMap SegFormer-B0 cross-entropy one is the workshop's `weights/segformer.pth`) | `train_segmenter` | `configs/train/*.yaml` |
 | calibrators of every model | `fit_calibrators` | `configs/calibration/{weedmap,phenobench,weedsgalore}_segformer*.yaml` |
 | threshold regret, WeedMap / PhenoBench / WeedsGalore | `superpixel_benchmark` | `configs/benchmark/weedmap_field003.yaml`, `phenobench_val_1cm_regret.yaml`, `weedsgalore_test_regret.yaml` |
 | calibration at the spraying unit (region-size sweep) | `superpixel_benchmark` | `configs/benchmark/*_region_sweep.yaml` |

@@ -18,7 +18,7 @@ parameters:
   model:
     name: [segformer]
     params:
-      checkpoint: [weights/segformer.pth, weights/segformer_focal_gamma2.0.pth, weights/segformer_focal_gamma1.0.pth]
+      checkpoint: [weights/segformer.pth, out/train_segmenter/weedmap_segformer_2026-12-29_14-46-44/run_2/checkpoint.pth, out/train_segmenter/weedmap_segformer_2026-12-29_14-46-44/run_1/checkpoint.pth]
   pool: {name: [weedmap], params: {fields: [["001"]]}}
   test: {name: [weedmap], params: {fields: [["003"]]}}
   superpixels:

@@ -55,7 +55,7 @@ threshold (`docs/method.md`). The experiments run through `main.py` on the libra
 
 | experiment | function | configs |
 |---|---|---|
-| 27 models: SegFormer-B0, MobileNetV4-Conv-S and DINOv3 ViT-B/16 on WeedMap, PhenoBench and WeedsGalore, each with cross-entropy and with focal loss γ = 1 and 2 | `train_segmenter` | `configs/train/phenobench_segformer{,_focal}.yaml`, `weedsgalore_segformer.yaml`, `<dataset>_encoders.yaml`; the three WeedMap SegFormer-B0 models are the workshop checkpoints |
+| 27 models: SegFormer-B0, MobileNetV4-Conv-S and DINOv3 ViT-B/16 on WeedMap, PhenoBench and WeedsGalore, each with cross-entropy and with focal loss γ = 1 and 2 | `train_segmenter` | `configs/train/phenobench_segformer{,_focal}.yaml`, `weedsgalore_segformer.yaml`, `weedmap_segformer.yaml` (the two focal models), `<dataset>_encoders.yaml`; the WeedMap SegFormer-B0 cross-entropy model is the workshop checkpoint `weights/segformer.pth` |
 | temperature scaling, matrix scaling and Dirichlet calibration of every model, fitted on the calibration split | `fit_calibrators` | `configs/calibration/weedmap_segformer.yaml`, `phenobench_segformer{,_focal}_1cm.yaml`, `weedsgalore_segformer.yaml`, `<dataset>_encoders.yaml` |
 | threshold regret, net benefit and calibration error (pixel and region) of every map, uncalibrated and calibrated | `superpixel_benchmark` | SegFormer-B0: `configs/benchmark/weedmap_field003.yaml`, `phenobench_val_1cm_regret.yaml`, `weedsgalore_test_regret.yaml`; MobileNetV4 and DINOv3: the 0.128 m² run of the sweeps below |
 | the same over four region areas, from 0.01 to 0.5 m² | `superpixel_benchmark` | `configs/benchmark/<dataset>_region_sweep.yaml`, `<dataset>_encoders_region_sweep.yaml` |
@@ -175,8 +175,8 @@ plain script. **A script contains no reusable logic**: every function that compu
   must be applied there (it matters for Dirichlet calibration); `calweed.evaluation` does it.
 - **PhenoBench is resampled** to ~1 cm/px (`scale: 0.1`) to match WeedMap; its items then carry
   `weed_frac`, the exact weed fraction of each pixel, which region statistics use.
-- **The WeedMap SegFormer-B0 checkpoints are the workshop's** (`weights/`); their calibrator pickles load through
-  the `legacy` source. New calibrators are fitted with `fit_calibrators`.
+- **The WeedMap SegFormer-B0 cross-entropy checkpoint is the workshop's** (`weights/segformer.pth`); the workshop's
+  calibrator pickles load through the `legacy` source. New calibrators are fitted with `fit_calibrators`.
 
 ## License
 

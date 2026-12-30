@@ -1,0 +1,43 @@
+# Train SegFormer-B0 on WeedMap: cross-entropy, focal gamma=1, focal gamma=2.
+#
+#   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=<id> OMP_NUM_THREADS=4 \
+#     python main.py grid --function train_segmenter --config configs/train/weedmap_segformer.yaml
+#
+# Why these choices:
+# - Runs 1 (gamma=1) and 2 (gamma=2) are the two WeedMap SegFormer-B0 focal models of the experiments
+#   (out/train_segmenter/weedmap_segformer_2026-12-29_14-46-44): trained as every other focal model, 30
+#   epochs, gamma initialised at its nominal value and learned.
+# - Run 0 (cross-entropy) is a control of the pipeline and no other config reads it: the cross-entropy
+#   model of the experiments is the workshop checkpoint weights/segformer.pth (same recipe).
+# - Everything else as configs/train/weedmap_encoders.yaml: train fields 000/002/004, field 001 only
+#   measured (`monitor`), field 003 never touched.
+grid: weedmap_segformer
+parameters:
+  seed: [0]
+  wandb:
+    project: [calibratedweedmapping]
+    entity: [pasqualedem]
+    mode: [offline]
+  device: [cuda]
+  model:
+    name: [segformer]
+  loss:
+    name: [cross_entropy]
+  dataset:
+    name: [weedmap]
+    params:
+      fields: [["000", "002", "004"]]
+  monitor:
+    name: [weedmap]
+    params:
+      fields: [["001"]]
+  train:
+    epochs: [30]
+    batch_size: [16]
+    accumulate: [1]
+    lr: [6.0e-5]
+    num_workers: [4]
+other_grids:
+  - loss:
+      name: [focal]
+      gamma: [1.0, 2.0]

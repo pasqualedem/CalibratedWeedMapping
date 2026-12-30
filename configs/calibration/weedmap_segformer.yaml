@@ -1,4 +1,5 @@
-# Fit temperature, matrix and Dirichlet calibrators for the three thesis checkpoints.
+# Fit temperature, matrix and Dirichlet calibrators for the three WeedMap SegFormer-B0 models: the workshop's
+# cross-entropy checkpoint and the two focal models of configs/train/weedmap_segformer.yaml.
 #
 #   OMP_NUM_THREADS=4 python main.py grid --function fit_calibrators --config configs/calibration/weedmap_segformer.yaml
 #
@@ -12,6 +13,9 @@
 #   (T = 0.6745 after 15 epochs, 0.4582 after 30). The benchmark keeps them as legacy arms.
 # - Dirichlet's ODIR strength is chosen by 5-fold CV over images, not fixed.
 # - CPU is enough: 52 images, 12 parameters at most.
+# - The benchmarks read the fits of two grids of this config: weedmap_segformer_2026-11-13_15-35-00 (run_0, the
+#   cross-entropy checkpoint) and weedmap_segformer_2026-12-29_14-52-36 (run_0 focal gamma=1, run_1 focal
+#   gamma=2), which was run with only the two focal checkpoints in the list.
 grid: weedmap_segformer
 parameters:
   seed: [0]
@@ -25,8 +29,8 @@ parameters:
     params:
       checkpoint:
         - weights/segformer.pth
-        - weights/segformer_focal_gamma1.0.pth
-        - weights/segformer_focal_gamma2.0.pth
+        - out/train_segmenter/weedmap_segformer_2026-12-29_14-46-44/run_1/checkpoint.pth
+        - out/train_segmenter/weedmap_segformer_2026-12-29_14-46-44/run_2/checkpoint.pth
   dataset:
     name: [weedmap]
     params:

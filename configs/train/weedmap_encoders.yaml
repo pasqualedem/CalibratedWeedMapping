@@ -10,9 +10,10 @@
 #   all weights, batch 16, 30 epochs, no augmentation, no schedule, no model selection), same splits.
 # - Runs: 0 mobilenetv4 CE, 1 dinov3 CE, 2/3 mobilenetv4 focal gamma=1/2, 4/5 dinov3 focal gamma=1/2.
 # - W&B offline: there is no W&B key on ReCaS; the runs are synced from gandalf afterwards.
-# - WeedMap: trained with this pipeline for the first time (the SegFormer WeedMap models are the
-#   workshop's). Train fields 000/002/004 as in the workshop; field 001 is the calibration split and is
-#   only measured during training (`monitor`); field 003 (test) is never touched.
+# - WeedMap: trained with this pipeline for the first time (of the SegFormer WeedMap models, the
+#   cross-entropy one is the workshop's and the focal ones come from weedmap_segformer.yaml). Train
+#   fields 000/002/004 as in the workshop; field 001 is the calibration split and is only measured
+#   during training (`monitor`); field 003 (test) is never touched.
 grid: weedmap_encoders
 parameters:
   seed: [0]
